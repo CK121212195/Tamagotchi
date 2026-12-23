@@ -1,0 +1,34 @@
+name: 時計の確認（使い捨て）
+on:
+  push:
+    branches: ["claude/clock-test"]
+    paths: [.github/workflows/clock-test.yml]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          sleep 20
+          python3 - <<'P'
+          import os, time
+          from oikaze import clock
+          a = clock.Api(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
+          b = os.environ["GITHUB_REF_NAME"].replace("/", "%2F")
+          r = a.call(f"/actions/workflows/collect.yml/runs?branch={b}&per_page=5")["workflow_runs"]
+          print("この枝の記録:", [(x["run_number"], x["event"], x["status"]) for x in r])
+          print("設定どおりなら呼ばない:", clock.run(a, r[0]["id"], time.time()))
+          clock.GAP_S = 0
+          print("待ち時間を0とみなすと:", clock.run(a, r[0]["id"], time.time()))
+          time.sleep(8)
+          r = a.call(f"/actions/workflows/collect.yml/runs?branch={b}&per_page=5")["workflow_runs"]
+          print("呼んだ後:", [(x["run_number"], x["event"], x["status"], x["triggering_actor"]["login"]) for x in r])
+          P
