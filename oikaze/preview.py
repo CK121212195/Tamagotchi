@@ -5,10 +5,9 @@ import os
 
 import numpy as np
 
-from . import VERSION, config, engine, market, series, settle, store, twaps
+from . import HOUR, MIN, VERSION, config, engine, market, series, settle, store, twaps
 from .net import NetError
-from .series import MIN, Series
-from .settle import HOUR
+from .series import Series
 from .twaps import Twap
 
 

@@ -2,12 +2,9 @@
 #   人の公開アドレスは、続きを履歴で確かめるために「状態」の中だけで覚えておく（data ブランチには書かない）。
 import collections
 
-from . import VERSION, market, store, twaps
+from . import HOUR, MIN, VERSION, market, store, twaps
 from .net import NetError
-from .series import MIN
 from .twaps import Twap
-
-HOUR = 3600000
 
 
 def blank():

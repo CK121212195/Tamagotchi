@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "claude/**"]
-    paths: [.github/workflows/settle.yml]
+    paths: [.github/workflows/settle.yml, "oikaze/**", run.py, tools/data_branch.sh, requirements.txt]
 
 permissions:
   contents: write

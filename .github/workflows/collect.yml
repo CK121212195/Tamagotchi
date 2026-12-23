@@ -4,9 +4,9 @@ on:
   schedule:
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
-  push: # この仕事の書き方を変えた時は、すぐ1回試す（main 以外は、別の置き場所 data-dev に書く）
+  push: # コードを変えた時は、すぐ1回試す（main 以外は、別の置き場所 data-dev に書く）
     branches: [main, "claude/**"]
-    paths: [.github/workflows/collect.yml]
+    paths: [.github/workflows/collect.yml, "oikaze/**", run.py, tools/data_branch.sh]
 
 permissions:
   contents: write

@@ -3,7 +3,8 @@ import collections
 
 import numpy as np
 
-from .series import MIN, episodes
+from . import MIN
+from .series import episodes
 
 FAM_JA = {"follow": "追い風", "fade": "吹き返し"}
 

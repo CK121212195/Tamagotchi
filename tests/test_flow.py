@@ -290,6 +290,15 @@ def test_entry_failures(tmp_path, monkeypatch, capsys):
     assert "記録" in capsys.readouterr().out
 
 
+def test_collect_needs_only_standard_library():
+    """記録の仕事は、numpy などを入れていない所で動く。"""
+    import subprocess
+    import sys
+    code = "import sys; sys.modules['numpy'] = None; import run; from oikaze import collect, config, net, store; print('ok')"
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert r.stdout.strip() == "ok", r.stderr
+
+
 def test_rules_of_the_house():
     """注文の口・鍵を読む所が無い。公開する文章に、個人のメールアドレスや PC の場所が無い。"""
     bad = re.compile("/" + "exchange|private_?key|secret_?key|eth_" + "account|sign_l1", re.I)

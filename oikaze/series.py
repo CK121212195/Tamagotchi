@@ -6,8 +6,7 @@ import math
 
 import numpy as np
 
-MIN = 60000
-DAY = 1440
+from . import DAY, MIN
 
 
 class Series:

@@ -1,13 +1,13 @@
 # 事前登録の判定。前半で形を1つ選び、後半でそのまま測る。基準（M1〜M5・S1〜S5）は v0 から変えていない。
 import numpy as np
 
-from . import engine
+from . import DAY_MS, HOUR, engine
 
-BLOCK_MS = 4 * 3600 * 1000
+BLOCK_MS = 4 * HOUR
 
 
 def day_of(ms):
-    return int(ms // 86400000)
+    return int(ms // DAY_MS)
 
 
 def boot_pos(rows, field="net", n=5000, seed=11):

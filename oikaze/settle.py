@@ -6,13 +6,11 @@ import time
 
 import numpy as np
 
-from . import VERSION, config, engine, judge, market, series, store, twaps
+from . import DAY, DAY_MS, HOUR, MIN, VERSION, config, engine, judge, market, series, store, twaps
 from .net import NetError
-from .series import DAY, MIN, Series
+from .series import Series
 from .twaps import Twap
 
-HOUR = 3600000
-DAY_MS = 86400000
 GROUPS = {"thin": ("hip3", "spot"), "main": ("perp",)}
 GROUP_JA = {"thin": "薄い市場（HIP-3・現物）", "main": "主な無期限"}
 

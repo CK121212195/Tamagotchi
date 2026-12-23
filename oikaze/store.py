@@ -7,7 +7,7 @@ import json
 import os
 import time
 
-DAY_MS = 86400000
+from . import DAY_MS
 
 
 def day_str(ms):
