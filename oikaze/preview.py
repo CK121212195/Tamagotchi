@@ -91,7 +91,7 @@ def run(root, cfg, client, meta=None, log=print):
                 engine.add_market(rows, idx)
             cost = [t["cost"] for rows in res.values() for t in rows]
             out["groups"][f"{g}-{fam}"] = dict(group=g, fam=fam, title=f"{settle.GROUP_JA[g]}・{engine.FAM_JA[fam]}", forms=settle.forms(res), n_coins=len(ss),
-                                               cost=settle.rnd(np.median(cost) if cost else None, 1), skip=dict(sum((c for c in skip.values()), collections.Counter())))
+                                               cost=settle.rnd(np.mean(cost) if cost else None, 1), skip=dict(sum((c for c in skip.values()), collections.Counter())))
         out["paths"][g] = settle.path_rows(ss, rule)
     store.write_json(os.path.join(root, "site", "preview.json"), out)
     return out

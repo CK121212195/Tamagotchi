@@ -71,7 +71,7 @@ details summary:focus-visible, button:focus-visible, .plot:focus-visible, .scrol
 .plot { position: relative; margin-top: 10px; touch-action: pan-y; }
 .plot svg { display: block; width: 100%; overflow: visible; }
 .plot text { fill: var(--ink-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.plot text.dir { fill: var(--ink); font-weight: 600; }
+.plot text.halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .key { display: inline-block; width: 16px; height: 0; border-top: 2px solid; }
@@ -238,15 +238,14 @@ function lineChart(o) {
       g.append(s("text", { x: px, y: H - 6, "text-anchor": "middle" }, t));
     }
     for (const v of o.vlines || []) g.append(s("line", { x1: X(v.x), x2: X(v.x), y1: T, y2: H - B, stroke: "var(--axis)", "stroke-width": 1 }), v.name ? s("text", { x: X(v.x) + 5, y: T + 9 }, v.name) : "");
-    for (const r of o.refs || []) g.append(
-      s("line", { x1: L, x2: W - R, y1: Y(r.y), y2: Y(r.y), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
-      s("text", { x: W - R, y: Y(r.y) - 6, "text-anchor": "end", class: "halo" }, r.name));
+    for (const r of o.refs || []) g.append(s("line", { x1: L, x2: W - R, y1: Y(r.y), y2: Y(r.y), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
     for (const q of o.series) {
       if (!q.pts.length) continue;
       const d = q.pts.map((p, i) => (i ? (q.step ? `H${X(p[0]).toFixed(1)}V` : `L${X(p[0]).toFixed(1)} `) : `M${X(p[0]).toFixed(1)} `) + Y(p[1]).toFixed(1)).join("");
       g.append(s("path", { d, fill: "none", stroke: q.color, "stroke-width": q.w || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
       if (q.dot) { const p = q.pts[q.pts.length - 1]; g.append(s("circle", { cx: X(p[0]), cy: Y(p[1]), r: 4.5, fill: q.color, stroke: "var(--surface)", "stroke-width": 2 })); }
     }
+    for (const r of o.refs || []) g.append(s("text", { x: W - R, y: Y(r.y) - 6, "text-anchor": "end", class: "halo" }, r.name));      // 線より手前に
     const hair = s("line", { y1: T, y2: H - B, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
     const dots = o.series.filter(q => !q.mute).map(q => [q, s("circle", { r: 4.5, fill: q.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" })]);
     g.append(hair, ...dots.map(d => d[1]));
@@ -355,7 +354,9 @@ function explorer() {
   const intro = pick.src === "preview" && data.preview
     ? `始めた日に、過去${data.preview.hours}時間ぶんの公開履歴で1回だけ計算したものです。いま TWAP を出している人だけに偏り、期間も短いので、判定には使いません。`
     : "記録を始めてからの全部の合図です（途中経過）。形は15通りを先に決めてあり、後から増やしません。";
-  const head = [h("h2", {}, "中身を見る"), h("p", { class: "lead" }, intro), bar];
+  const ran = o ? Object.values(o.groups).flatMap(g => g.forms).filter(f => f.n) : [], up = ran.filter(f => f.net > 0);
+  const tally = !ran.length ? null : h("p", { class: "lead" }, h("b", {}, `市場2つ×15通りの${ran.length}通りのうち、費用を引いてプラスなのは${up.length}通り`), up.length ? `（売買の回数は${up.map(f => num(f.n)).slice(0, 6).join("・")}回${up.length > 6 ? "…" : ""}）` : "", "。何も無くても、いくつかは偶然プラスになります。");
+  const head = [h("h2", {}, "中身を見る"), h("p", { class: "lead" }, intro), tally, bar];
   if (!o) return h("section", {}, head, h("div", { class: "card" }, h("p", { class: "empty" }, "最初のまとめができると、ここに表示されます。")));
   const name = `${pick.group}-${pick.fam}`, g = o.groups[name];
   const chosen = (g.final && g.final.form) || (g.now && g.now.form);
@@ -408,6 +409,7 @@ function pathCard(o, group, fam, g) {
   const colors = ["var(--o1)", "var(--o2)", "var(--o3)"], step = o.path_step, before = o.path_before;
   const nm = r => r.hi === null ? `風 ${r.lo} 以上` : `風 ${r.lo}〜${r.hi}`;
   const use = rows.map((r, i) => ({ r, name: nm(r), color: colors[i], n: r.n, y: r.y && r.y.map(v => v * sg) })).filter(q => q.y && q.n >= 3);
+  const some = g.forms.filter(f => f.n), cost = some.length ? some.reduce((a, f) => a + f.cost * f.n, 0) / some.reduce((a, f) => a + f.n, 0) : null;     // 平均の値動きと比べる線なので、費用も平均
   const card = h("article", { class: "card" }, h("h3", {}, fade ? "風が止んだ後、逆向きに持った時の値動き" : "風が吹き始めた後、同じ向きに持った時の値動き"),
     h("div", { class: "sub" }, "平均・費用を引く前（bp = 0.01%）。点線を上回れば、費用より大きく動いたことになります"));
   if (!use.length) return put(card, [h("p", { class: "empty" }, "3回以上そろった強さの風が、まだありません。")]);
@@ -416,13 +418,14 @@ function pathCard(o, group, fam, g) {
     lineChart({
       label: card.firstChild.textContent, x: [xs[0], xs[xs.length - 1]], stops: xs, minSpan: 10,
       series: use.map(q => ({ pts: q.y.map((v, i) => [xs[i], v]), color: q.color, q })),
-      refs: isNum(g.cost) ? [{ y: g.cost, name: `費用 ${num(g.cost, 0)}bp` }] : [], vlines: [{ x: 0 }],
+      refs: isNum(cost) ? [{ y: cost, name: `費用 ${num(cost, 0)}bp` }] : [], vlines: [{ x: 0 }],
       yfmt: v => sign(v, 0).replace("±", ""), xticks: W => [[0, "合図"], [60, "1時間後"], [120, "2時間後"], [180, "3時間後"], [240, "4時間後"]].filter((_, i) => W > 420 || i % 2 === 0),
       at: (q, x) => q.q.y[xs.indexOf(x)],
       tip: x => [h("div", { class: "when" }, x < 0 ? `合図の${-x}分前` : x === 0 ? "合図の時" : `合図の${x}分後`),
         ...use.map(q => { const i = xs.indexOf(x); return tipRow(q.color, `${sign(q.y[i])}bp`, `±${num(q.r.se[i], 1)}・${q.name}`); })],
     }),
-    h("div", { class: "legend" }, use.map(q => h("span", {}, h("i", { class: "key", style: `border-color:${q.color}` }), `${q.name}（${q.n}回）`)), h("span", {}, h("i", { class: "key dash", style: "border-color:var(--ink-2)" }), "往復の費用")),
+    h("div", { class: "legend" }, use.map(q => h("span", {}, h("i", { class: "key", style: `border-color:${q.color}` }), `${q.name}（${q.n}回）`)), h("span", {}, h("i", { class: "key dash", style: "border-color:var(--ink-2)" }), "往復の費用の平均")),
+    use.some(q => q.n < 30) ? h("p", { class: "note" }, "30回に満たない線は、偶然だけでも大きく揺れます。") : null,
     h("details", {}, h("summary", {}, "数字で見る"), table(["<合図から", ...use.map(q => q.name)], [5, 15, 30, 60, 120, 240].filter(m => xs.includes(m)).map(m =>
       h("tr", {}, h("td", {}, `${m}分後`), use.map(q => h("td", {}, `${sign(q.y[xs.indexOf(m)])}bp`)))), "値動きの表"))]);
 }
@@ -470,7 +473,7 @@ function healthBlock() {
       h("ul", { class: "facts" },
         h("li", {}, `記録 ${num(x.n)}回・間隔の中央値 ${num(x.gap_med, 0)}分・60分を超えて空いた ${x.n_gap}回（最長 ${num(x.gap_max, 0)}分）`),
         h("li", {}, `見た TWAP ${num(x.tw)}本（出した直後に止まった ${num(x.dud)}本は除く）。うち大きいもの ${x.big}本、続きを見失った大きいもの ${x.lost_big}本`),
-        h("li", {}, `終わった ${num(x.ended)}本のうち、予定より前に終わったもの ${num(x.early)}本（${x.ended ? pct(x.early / x.ended) : "—"}）`),
+        x.ended ? h("li", {}, `終わる予定の時刻を過ぎた ${num(x.ended)}本のうち、途中で止まっていたもの ${num(x.early)}本（${pct(x.early / x.ended)}）`) : null,
         x.px.n ? h("li", {}, `点検: 再現に使った値段と、同じ頃の板の真ん中とのずれ ${num(x.px.med, 1)}bp（中央値・${num(x.px.n)}回）`) : null,
         h("li", {}, `通信の失敗 ${x.fail}回・混みすぎ（429）${x.n429}回・読めなかった記録 ${x.bad}件・足が読めなかった銘柄 ${x.candle_fail}`))));
 }

@@ -147,4 +147,4 @@ def find(x, hist):
 def cancel_stats(tw):
     """終わりが分かっている本数と、そのうち予定より前に終わった本数。"""
     done = [x for x in tw if x.t_end or x.status == "over"]
-    return len(done), sum(0 < x.t_end < x.t_sched - 90000 for x in done)
+    return len(done), sum(0 < x.t_end < x.t_sched - 90000 for x in done)            # 90秒以内の早終わりは、予定どおりとみなす

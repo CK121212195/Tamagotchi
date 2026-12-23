@@ -388,7 +388,7 @@ def health(R, sers, cfg, C):
     rule = cfg["rule"]
     tw = [x for x in R.tw.values() if not x.dud]
     big = [x for x in tw if x.r24 >= rule["hot_r24"] and x.per_min(x.px) >= x.r24 * rule["min_base"]]
-    past, early = twaps.cancel_stats(x for x in tw if x.status != "lost")
+    past, early = twaps.cancel_stats(x for x in tw if x.status != "lost" and x.t_sched <= R.t1)       # 予定の時刻が来た物だけ（まだの物は、途中で止まった物しか終わらない）
     gaps = np.diff(R.times) / MIN if len(R.times) > 1 else np.array([0.0])
     return dict(n=R.n, gap_med=rnd(np.median(gaps), 1), gap_max=rnd(np.max(gaps), 1), n_gap=int(np.sum(gaps > rule["gap_min"])), fail=R.fail, n429=R.n429, fresh=R.fresh,
                 tw=len(tw), dud=len(R.tw) - len(tw), big=len(big), lost=sum(x.status == "lost" for x in tw), lost_big=sum(x.status == "lost" for x in big),
@@ -435,7 +435,7 @@ def run(root, cfg, client=None, meta=None, log=print, now_ms=None):
         f = forms(q["results"])
         cost = [t["cost"] for rows in q["results"].values() for t in rows]
         out["groups"][name] = dict(group=q["group"], fam=q["fam"], title=f"{GROUP_JA[q['group']]}・{engine.FAM_JA[q['fam']]}", final=final_of(looks, rule["looks"]), looks=looks,
-                                   now=verdict_json(q["ev"], dd), forms=f, n_coins=len(q["sers"]), cost=rnd(np.median(cost) if cost else None, 1),
+                                   now=verdict_json(q["ev"], dd), forms=f, n_coins=len(q["sers"]), cost=rnd(np.mean(cost) if cost else None, 1),
                                    n_valid=sum(judge.day_of(t["t_sig"]) in vs for rows in q["results"].values() for t in rows),
                                    skip=dict(sum((c for c in q["skip"].values()), collections.Counter())))
     for g in GROUPS:
