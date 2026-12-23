@@ -275,6 +275,12 @@
 "fee":0.9,
 "since":1798022411124
 },
+"xyz:CBRS":{
+"kind":"hip3",
+"label":"xyz:CBRS",
+"fee":0.9,
+"since":1798036304263
+},
 "xyz:CL":{
 "kind":"hip3",
 "label":"xyz:CL",
