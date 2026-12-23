@@ -113,6 +113,12 @@
 "fee":4.5,
 "since":1797998903989
 },
+"STRK":{
+"kind":"perp",
+"label":"STRK",
+"fee":4.5,
+"since":1797999779017
+},
 "XRP":{
 "kind":"perp",
 "label":"XRP",
