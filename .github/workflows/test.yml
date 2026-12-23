@@ -1,0 +1,20 @@
+name: 試験
+# 本物の取引所にはつながない（にせの取引所と、作り物のデータだけを使う）。
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m venv .venv && .venv/bin/pip install -q --disable-pip-version-check -r requirements.txt pytest
+      - run: .venv/bin/python -m pytest -q --durations=5

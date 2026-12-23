@@ -1,0 +1,37 @@
+name: まとめ（4時間おき）
+# 記録と1分足から、影の売買を再現して判定する。結果は data ブランチの site/latest.json（画面が読む）と README.md。
+on:
+  schedule:
+    - cron: "27 2,6,10,14,18,22 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths: [.github/workflows/settle.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: settle-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DATA_BRANCH: ${{ github.ref_name == 'main' && 'data' || 'data-dev' }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  settle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 計算の道具を入れる
+        run: python3 -m venv .venv && .venv/bin/pip install -q --disable-pip-version-check -r requirements.txt
+      - name: 記録の置き場所を取り出す
+        run: tools/data_branch.sh open data
+      - name: まとめる
+        run: .venv/bin/python run.py settle --data data
+      - name: 結果を送る
+        run: tools/data_branch.sh push data "まとめ $(date -u '+%Y-%m-%d %H:%M') UTC"

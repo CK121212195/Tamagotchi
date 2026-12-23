@@ -1,0 +1,47 @@
+name: 記録（15分おき）
+# TWAP の一覧と板を見て、data ブランチに1つ書き足す。1回1分ほど。注文は出さない・鍵は使わない。
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+  push: # この仕事の書き方を変えた時は、すぐ1回試す（main 以外は、別の置き場所 data-dev に書く）
+    branches: [main, "claude/**"]
+    paths: [.github/workflows/collect.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DATA_BRANCH: ${{ github.ref_name == 'main' && 'data' || 'data-dev' }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 記録の置き場所を取り出す
+        run: tools/data_branch.sh open data
+      - name: 前の回の状態を戻す
+        uses: actions/cache/restore@v6
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+      - name: 記録する
+        run: python3 run.py collect --data data --state state/state.json
+      - name: 記録を送る
+        run: tools/data_branch.sh push data "記録 $(date -u '+%Y-%m-%d %H:%M') UTC"
+      # 記録を送れた時だけ、状態を進める（送れなかった分は、次の回にもう一度記録される）
+      - name: 状態を取っておく
+        uses: actions/cache/save@v6
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
