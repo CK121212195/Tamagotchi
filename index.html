@@ -28,10 +28,11 @@
 body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.65 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-text-size-adjust: 100%; }
 .wrap { max-width: 1000px; margin: 0 auto; padding: 28px 16px 64px; }
 header h1 { font-size: 30px; line-height: 1.2; margin: 0; letter-spacing: .02em; }
-header p { margin: 8px 0 0; color: var(--ink-2); max-width: 44em; }
+header p { margin: 8px 0 0; color: var(--ink-2); max-width: 50em; }
+p, dd, li, h3, .sub, .label { text-wrap-style: pretty; }
 h2 { font-size: 19px; margin: 44px 0 4px; line-height: 1.4; }
 h3 { font-size: 15px; margin: 0; line-height: 1.5; }
-.lead { margin: 0 0 14px; color: var(--ink-2); font-size: 14px; max-width: 46em; }
+.lead { margin: 0 0 14px; color: var(--ink-2); font-size: 14px; max-width: 54em; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
 .sub { color: var(--ink-2); font-size: 13px; }
 .note { color: var(--ink-2); font-size: 13px; margin: 10px 0 0; }
@@ -297,18 +298,20 @@ function statusBlock() {
   const o = data.latest, n = data.now, t = Date.now();
   const last = Math.max(n ? n.t : 0, o ? o.t1 : 0);
   let kind = "none", ch = "…", title = "まだ記録がありません", body = "最初の記録ができると、ここに表示されます。";
-  if (o && o.done) [kind, ch, title, body] = ["good", "✓", "検証は終わりました", `最後の記録は ${when(last)}。全部の判定が決まったので、記録を止めました。`];
+  if (!last && Object.values(data.err).includes("net")) [kind, ch, title, body] = ["warn", "!", "記録を読み込めませんでした", "通信を確かめて、ページを開き直してください。記録そのものは、このページとは別に進んでいます。"];
+  else if (o && o.done) [kind, ch, title, body] = ["good", "✓", "検証は終わりました", `最後の記録は ${when(last)}。全部の判定が決まったので、記録を止めました。`];
   else if (last) {
     const age = t - last;
     [kind, ch, title] = age < 75 * MIN ? ["good", "✓", "動いています"] : age < 6 * HOUR ? ["warn", "!", "記録が遅れています"] : ["bad", "✕", "記録が止まっています"];
     body = `最後の記録は${span(age)}前` + (o ? `・最後のまとめは${span(t - o.t)}前` : "・最初のまとめを待っています") + "。15分おきに記録し、4時間おきにまとめます（GitHub が混むと遅れます）。";
   }
-  if (data.err.now === "net" || data.err.latest === "net") body += " いまは一部のデータを読み込めませんでした。";
+  if (last && (data.err.now === "net" || data.err.latest === "net")) body += " いまは一部のデータを読み込めませんでした。";
   const live = h("div", { class: "card" }, h("div", { class: "state" }, mark(kind, ch), h("div", {}, h("b", {}, title), h("span", { class: "sub" }, body))));
   const v = o ? o.valid : 0, looks = o ? o.looks : [6, 10, 14, 21, 28];
   const open = o ? Object.values(o.groups).filter(g => !g.final) : [1];
   const next = open.length ? looks.find(x => x > v || (o && open.some(g => !g.looks.some(q => q.look === x)))) : null;
   const goal = next || looks[looks.length - 1];
+  if (!last && kind === "warn") return h("section", { class: "status" }, live);
   const prog = h("div", { class: "card" }, h("b", {}, `有効な日 ${v} / ${goal}日`),
     h("div", { class: "meter", role: "meter", "aria-valuemin": 0, "aria-valuemax": goal, "aria-valuenow": Math.min(v, goal), "aria-label": "有効な日" }, h("i", { style: `width:${Math.min(v / goal, 1) * 100}%` })),
     h("span", { class: "sub" }, !open.length ? "4つとも判定が決まりました。" : v >= goal ? `${goal}日目の正式な判定を、次のまとめで行います。` : `次の正式な判定は ${goal}日目（早くてあと${goal - v}日）。判定する日は ${looks.join("・")} 日目と、先に決めてあります。`));
@@ -328,9 +331,17 @@ function verdictCard(name) {
     w.M ? h("details", {}, h("summary", {}, (f ? "判定" : "途中経過") + "の中身（必須5つ・補助5つ）"),
       h("ul", { class: "checks" }, Object.entries(CHECKS).map(([k, t]) => {
         const ok = (w.M[k] ?? w.S[k]);
-        return h("li", {}, h("span", {}, ok ? "✓" : "✕"), h("span", {}, `${k[0] === "M" ? "必須" : "補助"}: ${t}`, h("span", { class: "sub" }, (ok ? "満たす" : "満たさない") + " — " + w.num[k])));
+        return h("li", {}, h("span", {}, ok ? "✓" : "✕"), h("span", {}, `${k[0] === "M" ? "必須" : "補助"}: ${t}`, h("span", { class: "sub" }, (ok ? "満たす" : "満たさない") + " — " + String(w.num[k]).replace(/-(?=\d)/g, "−"))));
       })),
       h("p", { class: "note" }, `形を選んだ日: ${w.train.join("・") || "なし"} ／ 測った日: ${w.test.join("・") || "なし"}`)) : null);
+}
+
+function verdicts() {
+  const gs = Object.values(data.latest.groups);
+  return h("section", {}, h("h2", {}, "判定"), h("p", { class: "lead" }, "前半の日で形を1つ選び、後半の日でそのまま測ります。合格の条件は、損益を見る前に決めました。"),
+    gs.some(g => g.final || g.now.x) ? h("div", { class: "verdicts" }, GROUPS.flatMap(([g]) => FAMS.map(([f]) => verdictCard(`${g}-${f}`))))
+      : h("article", { class: "card verdict" }, h("div", { class: "top" }, mark("none", "…"), h("div", {}, h("div", { class: "label" }, "4つとも、まだ判定前です"),
+        h("div", { class: "sub" }, "「薄い市場」と「主な無期限」の、「追い風」と「吹き返し」。前半の日に10回以上売買した形が出てくると、途中経過がここに出ます。")))));
 }
 
 const seg = (items, value, on, label) => h("div", { class: "seg", role: "group", "aria-label": label },
@@ -351,6 +362,7 @@ function explorer() {
   const most = g.forms.reduce((a, b) => (b.n > a.n ? b : a), g.forms[0]);
   const id = pick.form[name] || chosen || most.id, form = g.forms.find(f => f.id === id) || most;
   const choose = k => { pick.form[name] = k; render(); };
+  if (!most.n) return h("section", {}, head, h("div", { class: "card" }, h("h3", {}, g.title), h("p", { class: "empty" }, pick.src === "preview" ? "この組み合わせでは、合図が1つもありませんでした。" : "影の売買は、まだ1つもありません。合図が出ると、損益のグラフと一覧がここに出ます。")));
   return h("section", {}, head,
     h("div", { class: "stack" },
       h("div", { class: "two" }, curveCard(o, g, form), pathCard(o, pick.group, pick.fam, g)),
@@ -418,18 +430,18 @@ function pathCard(o, group, fam, g) {
 function formsCard(o, g, form, chosen, choose) {
   const k = o.notional / 1e4;
   return h("article", { class: "card" }, h("h3", {}, "形ごとの成績"), h("div", { class: "sub" }, "行を選ぶと、上のグラフと下の売買が切りかわります"),
-    table(["<形", "回数", "費用の前", "費用", "純益", "勝率", "プラスの確率", "合計"], g.forms.map(f =>
+    table(["<形", "回数", "純益", "プラスの確率", "費用の前", "費用", "勝率", "合計"], g.forms.map(f =>
       h("tr", { class: "pick", "aria-selected": String(f.id === form.id), onclick: () => choose(f.id) },
-        h("td", {}, h("i", { class: "swatch" }), h("button", { type: "button" }, `風${f.w}・${f.h}分`), f.id === chosen ? h("span", { class: "sub" }, "（前半で選んだ形）") : null),
-        h("td", {}, num(f.n)), h("td", {}, sign(f.gross)), h("td", {}, num(f.cost, 1)), h("td", {}, h("b", {}, sign(f.net))), h("td", {}, pct(f.win)), h("td", {}, pct(f.p)), h("td", {}, f.n ? usd(f.net * f.n * k) : "—"))), "形ごとの成績の表"),
-    h("p", { class: "note" }, "費用の前・費用・純益は1回あたりの bp（0.01%）。費用は手数料とスプレッドと滑りの往復ぶん。良かった形だけを見ると、まぐれを拾います。判定は、前半で選んだ形を後半で測った数字だけで行います。"));
+        h("td", {}, h("i", { class: "swatch" }), h("button", { type: "button" }, `風${f.w}・${f.h}分`), f.id === chosen ? h("span", { class: "sub" }, " ★") : null),
+        h("td", {}, num(f.n)), h("td", {}, h("b", {}, sign(f.net))), h("td", {}, pct(f.p)), h("td", {}, sign(f.gross)), h("td", {}, num(f.cost, 1)), h("td", {}, pct(f.win)), h("td", {}, f.n ? usd(f.net * f.n * k) : "—"))), "形ごとの成績の表"),
+    h("p", { class: "note" }, (chosen ? "★は前半で選んだ形。" : "") + "費用の前・費用・純益は1回あたりの bp（0.01%）。費用は手数料とスプレッドと滑りの往復ぶん。良かった形だけを見ると、まぐれを拾います。判定は、前半で選んだ形を後半で測った数字だけで行います。"));
 }
 
 function tradesCard(form) {
   const rows = form.last.slice().reverse().slice(0, 20);
   return h("article", { class: "card" }, h("h3", {}, `最近の影の売買 — ${form.name}`),
-    rows.length ? table(["<入った時刻", "<銘柄", "<向き", "風", "持った時間", "純益", "<出た理由"], rows.map(([a, b, label, d, gross, cost, net, why, wind]) =>
-      h("tr", {}, h("td", {}, when(a * MIN)), h("td", { class: "l" }, label), h("td", { class: "l" }, side(d)), h("td", {}, num(wind, 2)), h("td", {}, `${b - a}分`), h("td", {}, h("b", {}, `${sign(net)}bp`)), h("td", { class: "l" }, why))), "最近の影の売買の表")
+    rows.length ? table(["<入った時刻", "<銘柄", "<向き", "純益", "風", "持った時間", "<出た理由"], rows.map(([a, b, label, d, gross, cost, net, why, wind]) =>
+      h("tr", {}, h("td", {}, when(a * MIN)), h("td", { class: "l" }, label), h("td", { class: "l" }, side(d)), h("td", {}, h("b", {}, `${sign(net)}bp`)), h("td", {}, num(wind, 2)), h("td", {}, `${b - a}分`), h("td", { class: "l" }, why))), "最近の影の売買の表")
       : h("p", { class: "empty" }, "この形の影の売買は、まだありません。"));
 }
 
@@ -438,11 +450,11 @@ function windBlock() {
   if (!n) return null;
   const old = Date.now() - n.t > 75 * MIN, max = Math.max(...n.winds.map(w => Math.abs(w.r)), .2);
   return h("section", {}, h("h2", {}, "いま吹いている風"),
-    h("p", { class: "lead" }, `${when(n.t)} の記録。動いている TWAP の強さを、その銘柄の24時間の平均の売買代金と比べた割合です。20% を超えると合図の候補になります。`),
-    h("div", { class: "card" + (old ? " stale" : "") }, n.winds.length ? table(["<銘柄", "<種類", "<向き", "<強さ", "TWAP", "終わる予定"], n.winds.slice(0, 15).map(w =>
-      h("tr", {}, h("td", {}, h("b", {}, w.label)), h("td", { class: "l sub" }, KIND[w.kind] || w.kind), h("td", { class: "l" }, side(w.r)),
-        h("td", { class: "l" }, h("i", { class: "bar", style: `width:${Math.max(Math.abs(w.r) / max * 110, 2).toFixed(0)}px;background:${w.r > 0 ? "var(--up)" : "var(--down)"}` }), " ", pct(Math.abs(w.r), 0)),
-        h("td", {}, `${w.n}本`), h("td", {}, w.end > Date.now() ? `あと${span(w.end - Date.now())}` : "まもなく"))), "いま吹いている風の表")
+    h("p", { class: "lead" }, `${when(n.t)} の記録。動いている TWAP の強さを、その銘柄の24時間の平均の売買代金と比べた割合です。20% を超えると合図の候補になります。1分100ドルも売買されていない銘柄は、対象外なので出しません。`),
+    h("div", { class: "card" + (old ? " stale" : "") }, n.winds.length ? table(["<銘柄", "<向き", "<強さ", "終わる予定", "TWAP", "<種類"], n.winds.slice(0, 15).map(w =>
+      h("tr", {}, h("td", {}, h("b", {}, w.label)), h("td", { class: "l" }, side(w.r)),
+        h("td", { class: "l" }, h("i", { class: "bar", style: `width:${Math.max(Math.abs(w.r) / max * 72, 2).toFixed(0)}px;background:${w.r > 0 ? "var(--up)" : "var(--down)"}` }), " ", pct(Math.abs(w.r), 0)),
+        h("td", {}, w.end > Date.now() ? `あと${span(w.end - Date.now())}` : "まもなく"), h("td", {}, `${w.n}本`), h("td", { class: "l sub" }, KIND[w.kind] || w.kind))), "いま吹いている風の表")
       : h("p", { class: "empty" }, "いまは、大きな風は吹いていません。"),
     n.big.length ? h("details", {}, h("summary", {}, `この24時間に見つけた大きい TWAP（${n.big.length}本）`), table(["<始まり", "<銘柄", "<向き", "強さ", "予定の長さ", "<いま"], n.big.map(b =>
       h("tr", {}, h("td", {}, when(b.t)), h("td", { class: "l" }, b.label), h("td", { class: "l" }, side(b.d)), h("td", {}, pct(b.r, 0)), h("td", {}, span(b.m * MIN)), h("td", { class: "l" }, b.s))), "大きい TWAP の表")) : null));
@@ -457,7 +469,7 @@ function healthBlock() {
       h("div", { class: "day" }, h("span", {}, d.d.slice(5).replace("-", "/")), h("span", { class: "track" }, h("i", { style: `width:${Math.min(d.h / 24, 1) * 100}%` }), h("u", {})), h("span", {}, `${num(d.h, 1)}時間 `, h("span", { class: "sub" }, d.ok ? "✓ 有効" : d.done ? "✕ 数えない" : "… 途中"))))),
       h("ul", { class: "facts" },
         h("li", {}, `記録 ${num(x.n)}回・間隔の中央値 ${num(x.gap_med, 0)}分・60分を超えて空いた ${x.n_gap}回（最長 ${num(x.gap_max, 0)}分）`),
-        h("li", {}, `見た TWAP ${num(x.tw)}本。うち大きいもの ${x.big}本、続きを見失った大きいもの ${x.lost_big}本`),
+        h("li", {}, `見た TWAP ${num(x.tw)}本（出した直後に止まった ${num(x.dud)}本は除く）。うち大きいもの ${x.big}本、続きを見失った大きいもの ${x.lost_big}本`),
         h("li", {}, `終わった ${num(x.ended)}本のうち、予定より前に終わったもの ${num(x.early)}本（${x.ended ? pct(x.early / x.ended) : "—"}）`),
         x.px.n ? h("li", {}, `点検: 再現に使った値段と、同じ頃の板の真ん中とのずれ ${num(x.px.med, 1)}bp（中央値・${num(x.px.n)}回）`) : null,
         h("li", {}, `通信の失敗 ${x.fail}回・混みすぎ（429）${x.n429}回・読めなかった記録 ${x.bad}件・足が読めなかった銘柄 ${x.candle_fail}`))));
@@ -484,9 +496,10 @@ function render() {
   app.replaceChildren(...[
     statusBlock(),
     o && o.changed.length ? h("p", { class: "card" }, h("b", {}, "事前登録と違う数字で計算しています: "), o.changed.join(" ／ ")) : null,
-    o ? h("section", {}, h("h2", {}, "判定"), h("p", { class: "lead" }, "前半の日で形を1つ選び、後半の日でそのまま測ります。合格の条件は、損益を見る前に決めました。"), h("div", { class: "verdicts" }, GROUPS.flatMap(([g]) => FAMS.map(([f]) => verdictCard(`${g}-${f}`))))) : null,
-    nothing && Object.values(data.err).includes("net") ? h("p", { class: "empty" }, "データを読み込めませんでした。通信を確かめて、ページを開き直してください。") : explorer(),
-    windBlock(), healthBlock(), words()].filter(Boolean));
+    o ? verdicts() : null,
+    ...(nothing && Object.values(data.err).includes("net") ? []
+      : tradesIn(o) || pick.src === "preview" ? [explorer(), windBlock()] : [windBlock(), explorer()]),      // 売買がまだ無いうちは、いまの風を先に
+    healthBlock(), words()].filter(Boolean));
   scrollTo(0, y);
   const link = (t, u) => h("a", { href: u }, t), base = `https://github.com/${REPO}`;
   document.getElementById("links").replaceChildren(link("合格の条件（事前登録）", `${base}/blob/main/docs/事前登録.md`), "　", link("記録と売買の一覧", `${base}/tree/${BRANCH}`), "　", link("動いている仕事", `${base}/actions`), "　", link("コード", base));

@@ -25,10 +25,11 @@ class Record:
         self.t0, self.t1 = (self.times[0], self.times[-1]) if self.times else (0, 0)
         self.hot, self.book, self.coins = collections.defaultdict(list), collections.defaultdict(list), {}
         self.short = self.n429 = self.fail = self.fresh = 0
-        tw, ok, act, end, gone = {}, {}, {}, {}, set()
+        tw, first, ok, act, end, gone = {}, {}, {}, {}, {}, set()
         for r in recs:
             for x in r.get("new", []):
                 if x["k"] not in tw:
+                    first[x["k"]] = r["t"]
                     tw[x["k"]] = Twap(x["k"], x["c"], x["d"], x["s"], x["m"], x["t"], stop_px=x.get("stop", 0.0), waiting=bool(x.get("trig")), px=x["px"], r24=x["r"])
             for k in r.get("ok", []):
                 ok[k] = r["t"]
@@ -53,10 +54,10 @@ class Record:
                 s, t, part = end[k]
                 x.status, x.t_end, x.exec_sz = s, 0 if s == "over" else t, part * x.sz
             elif not x.waiting:
-                seen = max(ok.get(k, 0), x.t_start)
+                sure = max(ok.get(k, 0), x.t_start)                      # 動いていたと言い切れる、最後の時刻
                 win = rule["lost_h"] * HOUR * (1 if x.r24 >= rule["hot_r24"] else 3)
-                if k in gone or seen + win < min(self.t1, x.t_sched):   # 続きを確かめられないまま時間がたった
-                    x.status, x.t_end = "lost", seen
+                if k in gone or max(sure, first[k]) + win < min(self.t1, x.t_sched):     # 続きを確かめられないまま時間がたった
+                    x.status, x.t_end = "lost", sure
         self.tw = tw
         self.by = collections.defaultdict(list)
         for x in tw.values():

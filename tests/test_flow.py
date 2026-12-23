@@ -116,6 +116,20 @@ def test_state_lost(tmp_path):
     assert R.tw[k["AAA"]].status == "lost" and R.tw[k["AAA"]].t_end == t_ok and R.tw[k["BBB"]].status == "" and R.fresh == 2
 
 
+def test_not_lost_at_first_sight():
+    """何時間も前に始まった TWAP を初めて見ただけで「見失った」と数えない。3時間確かめられなければ、見失った。"""
+    rule, t = config.default()["rule"], T0 * MIN
+    new = dict(k="a", c="AAA", d=1, s=1.0, m=1440, t=t - 10 * HOUR, px=10.0, r=0.5, stop=0.0, trig=0)
+    rec = lambda h, **k: dict(dict(v=1, t=t + h * HOUR, new=[], ok=[], act=[], end=[], lost=[], hot={}, book={}, coins={}), **k)
+    one = lambda *rs: settle.Record(list(rs), rule).tw["a"]
+    assert one(rec(0, new=[new])).status == "" and one(rec(0, new=[new]), rec(2)).status == ""
+    x = one(rec(0, new=[new]), rec(4))
+    assert x.status == "lost" and x.t_end == new["t"]
+    x = one(rec(0, new=[new]), rec(1, ok=["a"]), rec(5))
+    assert x.status == "lost" and x.t_end == t + HOUR
+    assert one(rec(0, new=[new]), rec(1, ok=["a"]), rec(5), rec(6, ok=["a"])).status == ""
+
+
 def test_history_budget(tmp_path):
     """人が多い時: 大きい TWAP を先に確かめ、残りは次の回に回す。全員がいつかは確かめられる。"""
     root = str(tmp_path)
