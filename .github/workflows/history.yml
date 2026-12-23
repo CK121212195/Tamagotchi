@@ -1,0 +1,28 @@
+name: 過去の日足を集める（手で1回ずつ）
+on:
+  push:
+    branches: [hl-history]
+    paths: [want.json, fetch.py, .github/workflows/history.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hl-history
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: 集める
+        run: python3 fetch.py
+      - name: この枝に置く
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A out
+          git commit -q -m "集めた記録"
+          git push -q origin HEAD:refs/heads/hl-history
