@@ -54,18 +54,21 @@ def test_collect_events(tmp_path):
     w.add("BTC", True, 0.001, 240, s0 - 5 * MIN, user=U + "7")                                              # 小さすぎ
     w.add("xyz:TH", True, 0.5, 240, s0 - 5 * MIN, user=U + "8")                                             # 売買が少なすぎる市場
     w.add("xyz:TB", True, 0.5, 240, s0 - 5 * MIN, user=U + "9")                                             # 板が薄い市場
+    w.add("xyz:NV", True, 0.5, 240, s0 - 5 * MIN, cancel_ms=s0 - 5 * MIN + 300, user=U + "a")                # 出した直後に止まった
     st = collect.blank()
     r1, st, now = step(w, st, root)
     key = {x["c"]: x["k"] for x in r1["new"]}
-    assert r1["fresh"] and set(key) == {"xyz:MU", "AAA", "BBB", "@107", "ETH", "xyz:TH", "xyz:TB"}
+    assert r1["fresh"] and set(key) == {"xyz:MU", "AAA", "BBB", "@107", "ETH", "xyz:TH", "xyz:TB", "xyz:NV"}
     assert (r1["list"]["short"], r1["list"]["tiny"], r1["list"]["unknown"]) == (1, 1, 1)
     assert set(r1["ok"]) == {key["xyz:MU"], key["AAA"], key["xyz:TH"], key["xyz:TB"]}
-    assert [e[0] for e in r1["end"]] == [key["BBB"]] and r1["end"][0][1:3] == ["terminated", (s0 - 30 * MIN) // 1000 * 1000] and abs(r1["end"][0][3] - 0.25) < 1e-3
-    assert set(r1["hot"]) == {"xyz:MU", "AAA", "BBB", "ETH", "xyz:TB"}                                     # 条件待ちと、売買が少なすぎる市場は含まない
+    end = {e[0]: e for e in r1["end"]}
+    assert set(end) == {key["BBB"], key["xyz:NV"]} and end[key["BBB"]][1:3] == ["terminated", (s0 - 30 * MIN) // 1000 * 1000] and abs(end[key["BBB"]][3] - 0.25) < 1e-3
+    assert set(r1["hot"]) == {"xyz:MU", "AAA", "BBB", "ETH", "xyz:TB", "xyz:NV"}                                     # 条件待ちと、売買が少なすぎる市場は含まない
     assert r1["hot"]["AAA"] < 0 and r1["hot"]["BBB"] == 0
     b = r1["book"]
     assert b["xyz:TB"][1] is not None and b["xyz:TB"][2:] == [None, None] and abs(b["xyz:MU"][2] - 1.5) < 0.01
     assert {x["c"] for x in now["winds"]} == {"xyz:MU", "AAA", "ETH", "xyz:TB"} and {x["s"] for x in now["big"] if x["c"] == "@107"} == {"条件待ち"}
+    assert "xyz:TH" not in {x["c"] for x in now["big"]}
     w.t += 30 * 60
     r2, st, _ = step(w, st, root)
     assert not r2["fresh"] and not r2["new"] and r2["act"] == [[key["@107"], (s0 + 20 * MIN) // 1000 * 1000]] and key["@107"] in r2["ok"]
@@ -86,6 +89,7 @@ def test_collect_events(tmp_path):
     assert x["ETH"].status == "lost" and x["ETH"].t_end == x["ETH"].t_start
     assert x["@107"].t_start == (s0 + 20 * MIN) // 1000 * 1000 and not x["@107"].waiting
     assert x["AAA"].status == "finished" and x["BBB"].t_end == (s0 - 30 * MIN) // 1000 * 1000
+    assert {c for c, q in x.items() if q.dud} == {"xyz:NV"}
 
 
 def test_state_lost(tmp_path):
@@ -98,14 +102,14 @@ def test_state_lost(tmp_path):
     st = collect.blank()
     r1, st, _ = step(w, st, root)
     k = {x["c"]: x["k"] for x in r1["new"]}
-    for _ in range(4):
-        w.t += 900
+    for _ in range(3):
+        w.t += 2700
         r, st, _ = step(w, st, root)
         assert set(r["ok"]) == set(k.values())                                 # 一覧から消えても、履歴で確かめ続ける
     t_ok = r["t"]
     st = collect.blank()
-    for _ in range(16):
-        w.t += 900
+    for _ in range(6):
+        w.t += 2700
         r, st, _ = step(w, st, root)
         assert r["ok"] == [k["BBB"]]
     R = settle.Record(store.read_raw(root)[0], config.default()["rule"])
@@ -122,13 +126,17 @@ def test_history_budget(tmp_path):
     w.add("xyz:MU", True, 0.5, 1200, s0 - MIN, user="0xbig")
     st = collect.blank()
     seen = set()
-    for i in range(4):
-        r, st, _ = step(w, st, root)
+    cfg = config.default()
+    cfg["collect"]["max_users"] = 25
+    when = []
+    for i in range(6):
+        r, st, _ = step(w, st, root, cfg)
         big = next(k for k, q in st["tw"].items() if q["c"] == "xyz:MU")
-        assert big in r["ok"] and r["net"]["users"] <= 40 and r["net"]["sec"] < 120, r["net"]
+        when += [i] if big in r["ok"] else []
+        assert r["net"]["users"] <= 25 and r["net"]["sec"] < 120, r["net"]
         seen |= set(r["ok"])
         w.t += 900
-    assert len(seen) == 61
+    assert len(seen) == 61 and when == [0, 3]                                   # 大きいものは最初に。その後は40分以上あけて
 
 
 def cron(w, root, hours, state=None, seed=0, lose_state=(), skip=(), cfg=None):

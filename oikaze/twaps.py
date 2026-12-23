@@ -31,6 +31,11 @@ class Twap:
     def t_sched(self):
         return int(self.t_start + self.minutes * 60000)
 
+    @property
+    def dud(self):
+        """出した直後に止まって、1度も動かなかったもの（残高が足りない時など。確認した日は、記録した588本のうち467本がこれだった）。"""
+        return self.t_end > 0 and self.status != "lost" and self.t_end - self.t_start < 60000
+
     def per_min(self, px):
         return self.sz * px / self.minutes if self.minutes > 0 else 0.0
 

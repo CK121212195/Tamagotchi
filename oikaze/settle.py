@@ -385,11 +385,12 @@ def trades_csv(root, res, until_day):
 
 def health(R, sers, cfg, C):
     rule = cfg["rule"]
-    big = [x for x in R.tw.values() if x.r24 >= rule["hot_r24"]]
-    past, early = twaps.cancel_stats(x for x in R.tw.values() if x.status != "lost")
+    tw = [x for x in R.tw.values() if not x.dud]
+    big = [x for x in tw if x.r24 >= rule["hot_r24"] and x.per_min(x.px) >= x.r24 * rule["min_base"]]
+    past, early = twaps.cancel_stats(x for x in tw if x.status != "lost")
     gaps = np.diff(R.times) / MIN if len(R.times) > 1 else np.array([0.0])
     return dict(n=R.n, gap_med=rnd(np.median(gaps), 1), gap_max=rnd(np.max(gaps), 1), n_gap=int(np.sum(gaps > rule["gap_min"])), fail=R.fail, n429=R.n429, fresh=R.fresh,
-                tw=len(R.tw), big=len(big), lost=sum(x.status == "lost" for x in R.tw.values()), lost_big=sum(x.status == "lost" for x in big),
+                tw=len(tw), dud=len(R.tw) - len(tw), big=len(big), lost=sum(x.status == "lost" for x in tw), lost_big=sum(x.status == "lost" for x in big),
                 ended=past, early=early, hot=len(R.hot), coins=len(sers), candle_fail=C.fail, px=px_check(sers, R))
 
 

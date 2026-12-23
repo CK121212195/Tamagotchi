@@ -45,7 +45,7 @@ def run(root, cfg, client, meta=None, log=print):
             x.r24 = x.per_min(c.mid) / c.base
             if (x.t_end or x.t_sched) >= t0 * MIN and x.r24 >= cfg["collect"]["rec_r24"]:
                 tw.append(x)
-    tw = list({x.key: x for x in tw}.values())
+    tw = [x for x in {x.key: x for x in tw}.values() if not x.dud]
     by = collections.defaultdict(list)
     for x in tw:
         by[x.coin].append(x)

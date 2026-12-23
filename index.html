@@ -1,371 +1,499 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Satoshi Egg - Bitcoin Virtual Pet</title>
-  <style>
-    :root {
-      --bg-color: #0b0c10; --panel-bg: rgba(31, 40, 51, 0.6);
-      --primary: #66fcf1; --secondary: #45a29e;
-      --accent: #f7931a; --danger: #ff4e50;
-      --text: #c5c6c7;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 0; background: radial-gradient(circle at center, #1f2833 0%, #0b0c10 100%);
-      color: var(--text); font-family: 'Segoe UI', sans-serif;
-      min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow-x: hidden;
-      user-select: none;
-    }
-    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap');
-    .crypto-font { font-family: 'Orbitron', sans-serif; }
-    
-    header {
-      width: 100%; text-align: center; padding: 15px 0; border-bottom: 1px solid rgba(102, 252, 241, 0.2);
-      background: rgba(11, 12, 16, 0.8); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10;
-    }
-    h1 { margin: 0; color: var(--accent); font-size: 1.8rem; text-shadow: 0 0 15px rgba(247, 147, 26, 0.6); }
-    #mempool-status { font-size: 0.8rem; color: var(--primary); margin-top: 5px; }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>追い風 — 大口の分割注文に乗ると儲かるか</title>
+<meta name="description" content="Hyperliquid の大口 TWAP に乗る売買を、注文を出さずに検証している記録です。">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23257de0'/%3E%3Cpath d='M6 13h14a4 4 0 1 0-4-4M6 19h18a4 4 0 1 1-4 4' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --line: rgba(11,11,11,.10);
+  --accent: #257de0; --accent-wash: rgba(37,125,224,.10); --muted: #c2c2c2; --up: #257de0; --down: #ec4647;
+  --o1: #84b9f3; --o2: #257de0; --o3: #0f4a96;
+  --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d; --hover: rgba(11,11,11,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747; --line: rgba(255,255,255,.10);
+    --accent: #338ced; --accent-wash: rgba(51,140,237,.16); --muted: #474747; --up: #338ced; --down: #eb6263;
+    --o1: #1757ac; --o2: #338ced; --o3: #9dc8f7;
+    --hover: rgba(255,255,255,.05);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.65 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 28px 16px 64px; }
+header h1 { font-size: 30px; line-height: 1.2; margin: 0; letter-spacing: .02em; }
+header p { margin: 8px 0 0; color: var(--ink-2); max-width: 44em; }
+h2 { font-size: 19px; margin: 44px 0 4px; line-height: 1.4; }
+h3 { font-size: 15px; margin: 0; line-height: 1.5; }
+.lead { margin: 0 0 14px; color: var(--ink-2); font-size: 14px; max-width: 46em; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.sub { color: var(--ink-2); font-size: 13px; }
+.note { color: var(--ink-2); font-size: 13px; margin: 10px 0 0; }
+a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
 
-    main { width: 100%; max-width: 450px; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
-    
-    .glass-panel {
-      background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid rgba(102, 252, 241, 0.1);
-      border-radius: 20px; padding: 15px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-    }
-    
-    .bar-wrapper { margin-bottom: 10px; }
-    .bar-label-row { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 3px; }
-    .bar-bg { width: 100%; height: 12px; background: rgba(0,0,0,0.6); border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
-    .bar-fill { height: 100%; transition: width 0.3s ease; }
-    #hp-bar { background: linear-gradient(90deg, var(--danger), var(--accent)); }
-    #mood-bar { background: linear-gradient(90deg, #ff9a9e, #fecfef); }
+.status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 22px; }
+.state { display: flex; align-items: flex-start; gap: 10px; }
+.mark { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; line-height: 1; color: #fff; background: var(--ink-2); }
+.mark.good { background: var(--good); } .mark.warn { background: var(--warn); color: #0b0b0b; } .mark.bad { background: var(--bad); }
+.mark.none { background: transparent; border: 1.5px solid var(--axis); color: var(--ink-2); }
+.state b { display: block; }
+.meter { height: 8px; border-radius: 4px; background: var(--accent-wash); margin: 10px 0 6px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 
-    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;}
-    .stat-box { background: rgba(0,0,0,0.3); padding: 8px; border-radius: 10px; text-align: center; border: 1px solid rgba(255,255,255,0.05); }
-    .stat-label { font-size: 0.75rem; color: #888; }
-    .stat-value { font-size: 1rem; color: var(--primary); font-weight: bold; margin-top: 3px; }
+.verdicts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.verdict { display: flex; flex-direction: column; gap: 10px; }
+.verdict .top { display: flex; gap: 10px; align-items: center; }
+.verdict .label { font-size: 21px; font-weight: 700; line-height: 1.3; }
+.verdict dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0; font-size: 14px; }
+.verdict dt { color: var(--ink-2); } .verdict dd { margin: 0; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; padding: 4px 0; }
+details summary:focus-visible, button:focus-visible, .plot:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.checks { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+.checks li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 5px 0; border-top: 1px solid var(--grid); }
+.checks .sub { display: block; font-size: 12.5px; }
 
-    /* キャラクターエリア (画像向けに調整) */
-    #character-container {
-      height: 280px; display: flex; justify-content: center; align-items: center; border-radius: 20px;
-      background: radial-gradient(circle, rgba(102,252,241,0.08) 0%, rgba(0,0,0,0.5) 100%);
-      box-shadow: inset 0 0 30px rgba(102, 252, 241, 0.05); border: 2px solid rgba(102,252,241,0.2);
-      position: relative; overflow: hidden;
-    }
-    
-    /* 画像用スタイル（PNG画像の美しさを引き立てるドロップシャドウ） */
-    .character-img {
-      max-width: 180px; max-height: 180px; 
-      filter: drop-shadow(0 10px 15px rgba(0,0,0,0.8)) drop-shadow(0 0 15px rgba(247,147,26,0.3));
-      transition: transform 0.2s;
-    }
-    
-    .sick-icon { position: absolute; top: 10px; right: 20px; font-size: 2.5rem; animation: blink 1s infinite; display: none; filter: drop-shadow(0 0 10px red); }
-    .junk-icon { position: absolute; font-size: 1.5rem; animation: float 3s infinite; }
-    
-    @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-15px); } 100% { transform: translateY(0px); } }
-    @keyframes pulse { 0% { transform: scale(1); filter: drop-shadow(0 0 10px var(--accent)); } 50% { transform: scale(1.05); filter: drop-shadow(0 0 25px var(--accent)); } 100% { transform: scale(1); filter: drop-shadow(0 0 10px var(--accent)); } }
-    @keyframes jump { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-30px) scale(1.1); } }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-    @keyframes pop { 0% { transform: scale(0); opacity: 1; } 100% { transform: scale(1.5) translateY(-50px); opacity: 0; } }
-    
-    .anim-float { animation: float 4s ease-in-out infinite; }
-    .anim-pulse { animation: pulse 2s ease-in-out infinite; }
-    .anim-jump { animation: jump 0.5s ease; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 0 0 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 2px; }
+.seg button { font: inherit; font-size: 14px; color: var(--ink-2); background: none; border: 0; border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.seg button:hover { background: var(--hover); }
+.seg button[aria-pressed="true"] { background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stack { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 
-    .particle { position: absolute; font-size: 1.5rem; font-weight: bold; pointer-events: none; animation: pop 1s ease-out forwards; z-index: 50; }
+.plot { position: relative; margin-top: 10px; touch-action: pan-y; }
+.plot svg { display: block; width: 100%; overflow: visible; }
+.plot text { fill: var(--ink-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.plot text.dir { fill: var(--ink); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { display: inline-block; width: 16px; height: 0; border-top: 2px solid; }
+.key.dash { border-top-style: dashed; border-top-width: 1.5px; }
+.tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.14); white-space: nowrap; z-index: 2; }
+.tip[hidden] { display: none; }
+.tip .when { color: var(--ink-2); font-size: 12px; }
+.tip .row { display: flex; align-items: center; gap: 7px; } .tip .row b { font-weight: 650; } .tip .row span { color: var(--ink-2); }
 
-    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-    button { background: rgba(0,0,0,0.5); border: 1px solid var(--primary); color: var(--primary); padding: 12px; border-radius: 12px; font-size: 0.9rem; cursor: pointer; font-family: 'Orbitron', sans-serif; font-weight: bold; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    button:hover, button:active { background: var(--primary); color: #000; box-shadow: 0 0 15px var(--primary); transform: scale(0.95); }
-    button.btn-feed { border-color: var(--accent); color: var(--accent); }
-    button.btn-feed:hover { background: var(--accent); color: #000; box-shadow: 0 0 15px var(--accent); }
-    button.btn-play { border-color: #ff9a9e; color: #ff9a9e; }
-    button.btn-play:hover { background: #ff9a9e; color: #000; box-shadow: 0 0 15px #ff9a9e; }
-    button.btn-clean { border-color: #c5c6c7; color: #c5c6c7; }
-    button.btn-clean:hover { background: #c5c6c7; color: #000; }
-    button.btn-cure { border-color: #00f5d4; color: #00f5d4; }
-    button.btn-cure:hover { background: #00f5d4; color: #000; box-shadow: 0 0 15px #00f5d4; }
-    button.btn-full { grid-column: span 2; border-color: #ffd700; color: #ffd700; padding: 15px; }
-
-    .debug-panel { border: 1px dashed #666; padding: 10px; border-radius: 12px; background: rgba(0,0,0,0.4); display: flex; justify-content: space-between;}
-    .debug-panel button { padding: 8px; font-size: 0.8rem; margin:0; width: 48%; }
-
-    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); backdrop-filter: blur(8px); display: none; justify-content: center; align-items: center; z-index: 100; }
-    .modal-content { background: var(--bg-color); border: 1px solid var(--primary); width: 90%; max-width: 400px; max-height: 90vh; overflow-y: auto; padding: 20px; border-radius: 20px; text-align: center; }
-    .input-group { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; margin-bottom: 10px; text-align: left; }
-    .input-group input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--secondary); background: #000; color: #fff; margin-top: 5px; }
-    #ritual-box { display: none; margin-top: 15px; padding: 20px; background: #000; border: 2px solid #ff4e50; border-radius: 10px; }
-    #ritual-bar { height: 10px; background: #ff4e50; width: 0%; transition: width 0.1s; }
-    #toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: var(--primary); color: #000; padding: 10px 20px; border-radius: 20px; font-weight: bold; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200; }
-  </style>
+.scroll { overflow-x: auto; margin: 10px -16px -6px; padding: 0 16px 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: right; font-weight: 500; color: var(--ink-2); font-size: 12.5px; padding: 6px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-child, td:last-child { padding-right: 0; }
+.l { text-align: left; }
+tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--hover); }
+tr[aria-selected="true"] td { background: var(--accent-wash); }
+tr[aria-selected="true"] td:first-child, tr[aria-selected="true"] td:last-child { box-shadow: none; }
+tr.pick button { all: unset; cursor: pointer; } tr.pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.swatch { display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 8px; background: var(--muted); }
+tr[aria-selected="true"] .swatch { background: var(--accent); height: 3px; }
+.bar { display: inline-block; height: 10px; border-radius: 0 4px 4px 0; vertical-align: middle; background: var(--accent); min-width: 2px; }
+.empty { color: var(--ink-2); padding: 18px 0 8px; font-size: 14px; }
+.days { display: grid; gap: 7px; margin-top: 12px; }
+.day { display: grid; grid-template-columns: 5.2em 1fr 9.5em; gap: 10px; align-items: center; font-size: 13px; }
+.day .track { height: 8px; background: var(--accent-wash); border-radius: 4px; position: relative; }
+.day .track i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
+.day .track u { position: absolute; top: -3px; bottom: -3px; left: 75%; border-left: 1.5px dashed var(--ink-2); }
+.facts { margin: 12px 0 0; padding-left: 1.2em; font-size: 14px; } .facts li { margin: 3px 0; }
+dl.words { margin: 8px 0 0; font-size: 14px; } dl.words dt { font-weight: 600; margin-top: 10px; } dl.words dd { margin: 0; color: var(--ink-2); max-width: 46em; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; }
+.stale { opacity: .55; }
+@media (min-width: 720px) {
+  .wrap { padding-top: 44px; }
+  .status { grid-template-columns: 1fr 1fr; }
+  .verdicts { grid-template-columns: 1fr 1fr; }
+  header h1 { font-size: 36px; }
+}
+@media (min-width: 900px) { .two { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: no-preference) { .meter i { transition: width .3s; } }
+</style>
 </head>
 <body>
-
+<div class="wrap">
   <header>
-    <h1>Satoshi Egg</h1>
-    <div id="mempool-status">Connecting...</div>
+    <h1>追い風</h1>
+    <p>Hyperliquid の大口の分割注文（TWAP）と同じ向きに乗ると、費用を引いても儲かるのか。止んだ後の戻りはどうか。<b>注文は出さず</b>、公開データの記録から「もし売買していたら」を再現して確かめています。</p>
   </header>
-  
-  <main>
-    <div class="glass-panel">
-      <div class="bar-wrapper"><div class="bar-label-row"><span>HP (エサ)</span><span id="hp-text">100/100</span></div><div class="bar-bg"><div id="hp-bar" class="bar-fill"></div></div></div>
-      <div class="bar-wrapper"><div class="bar-label-row"><span style="color:#ff9a9e;">ごきげん (遊ぶ)</span><span id="mood-text">100/100</span></div><div class="bar-bg"><div id="mood-bar" class="bar-fill"></div></div></div>
-      <div class="stats-grid">
-        <div class="stat-box"><div class="stat-label">経過ブロック(年齢)</div><div class="stat-value crypto-font" id="age-text">0</div></div>
-        <div class="stat-box"><div class="stat-label">放置時間</div><div class="stat-value crypto-font" id="idle-time">00:00:00</div></div>
-        <div class="stat-box" style="grid-column: span 2;"><div class="stat-label">現在のすがた</div><div class="stat-value" id="stage-text">🥚 卵</div></div>
-      </div>
-    </div>
+  <main id="app" aria-live="polite"><p class="empty">読み込んでいます…</p></main>
+  <footer>
+    <p>検証の記録で、投資の助言ではありません。数字は再現した影の売買で、本物の約定ではありません。</p>
+    <p id="links"></p>
+  </footer>
+</div>
+<script>
+"use strict";
+const REPO = "CK121212195/Tamagotchi";
+const query = new URLSearchParams(location.search);
+const BRANCH = /^[\w.-]+$/.test(query.get("branch") || "") ? query.get("branch") : "data";
+const MIN = 60000, HOUR = 60 * MIN;
+const GROUPS = [["thin", "薄い市場"], ["main", "主な無期限"]];
+const FAMS = [["follow", "追い風"], ["fade", "吹き返し"]];
+const KIND = { perp: "主な無期限", hip3: "HIP-3", spot: "現物" };
+const VERDICT = {
+  GO_SMALL: ["good", "✓", "合格", "少額で試す価値あり"],
+  MARGINAL: ["warn", "!", "ぎりぎり合格", "$100 までなら試す価値あり"],
+  GO_TEST: ["warn", "!", "$100 だけなら試す価値あり", "合格には届いていない"],
+  INSUFFICIENT: ["none", "…", "回数が足りない", "まだ判定できない"],
+  NO_GO: ["bad", "✕", "不合格", "費用を引くと残らない"],
+};
+const CHECKS = {
+  M1: "1回あたりの純益がプラス", M2: "プラスの確率が 97.5% 以上", M3: "30回以上・5銘柄以上", M4: "風の無い時の売買より良い", M5: "市場全体の動きを引いてもプラス",
+  S1: "3分遅れてもプラス", S2: "1つの銘柄に頼っていない（50% 未満）", S3: "1つの時間帯に頼っていない（40% 未満）", S4: "費用が1.5倍でもプラス", S5: "形の半分以上がプラス",
+};
+const pick = { src: null, group: "thin", fam: "follow", form: {} };
+const data = { latest: null, now: null, preview: null, err: {} };
 
-    <!-- ここに画像が表示されます -->
-    <div id="character-container">
-      <div id="sick-indicator" class="sick-icon">💀</div>
-      <div id="junks-container"></div>
-      <div id="character-display"></div>
-    </div>
+/* ---------- 小さな道具 ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function put(el, kids) {
+  for (const k of kids.flat(Infinity)) if (k !== null && k !== undefined && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return el;
+}
+function set(el, attrs) {
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  return el;
+}
+const h = (tag, attrs, ...kids) => put(set(document.createElement(tag), attrs), kids);
+const s = (tag, attrs, ...kids) => put(set(document.createElementNS(NS, tag), attrs), kids);
+const isNum = v => typeof v === "number" && isFinite(v);
+const sign = (v, d = 1) => !isNum(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d);
+const num = (v, d = 0) => !isNum(v) ? "—" : v.toLocaleString("ja-JP", { maximumFractionDigits: d, minimumFractionDigits: d });
+const usd = v => !isNum(v) ? "—" : (v < 0 ? "−$" : v > 0 ? "+$" : "$") + Math.abs(v).toFixed(Math.abs(v) < 100 ? 2 : 0);
+const pct = (v, d = 0) => !isNum(v) ? "—" : (v * 100).toFixed(d) + "%";
+const when = (ms, o) => new Date(ms).toLocaleString("ja-JP", o || { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+function span(ms) {
+  const m = Math.max(Math.round(ms / MIN), 0);
+  return m < 60 ? m + "分" : m < 48 * 60 ? (m / 60 < 10 ? (m / 60).toFixed(1) : Math.round(m / 60)) + "時間" : Math.round(m / 1440) + "日";
+}
+const mark = (kind, ch) => h("span", { class: "mark " + kind, "aria-hidden": "true" }, ch);
+const side = d => (d > 0 ? "▲ 買い" : "▼ 売り");
 
-    <div class="action-grid" id="action-buttons">
-      <button class="btn-feed" onclick="action('feed')"><span style="font-size:1.5rem">🍖</span>Tx手数料(エサ)</button>
-      <button class="btn-play" onclick="action('play')"><span style="font-size:1.5rem">🎮</span>ハッシュ計算(遊ぶ)</button>
-      <button class="btn-clean" onclick="action('clean')"><span style="font-size:1.5rem">🧹</span>メモリ解放(掃除)</button>
-      <button class="btn-cure" onclick="action('cure')"><span style="font-size:1.5rem">💉</span>バグ修正(治療)</button>
-      <button class="btn-full" onclick="openEvoModal()">🌟 特別進化の儀式 (命懸け)</button>
-    </div>
+/* ---------- 読み込み ---------- */
+async function load(path) {
+  const urls = [
+    [`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${path}`, {}],
+    [`https://api.github.com/repos/${REPO}/contents/${path}?ref=${BRANCH}`, { headers: { Accept: "application/vnd.github.raw+json" } }],
+  ];
+  let why = "net";
+  for (const [u, o] of urls) {
+    try {
+      const r = await fetch(u, { cache: "no-cache", ...o });
+      if (r.ok) return { ok: await r.json() };
+      if (r.status === 404) return { why: "none" };
+    } catch (e) { why = "net"; }
+  }
+  return { why };
+}
+async function refresh() {
+  const names = { latest: "site/latest.json", now: "now.json", preview: "site/preview.json" };
+  await Promise.all(Object.entries(names).map(async ([k, p]) => {
+    if (k === "preview" && data.preview) return;
+    const r = await load(p);
+    if (r.ok) { data[k] = r.ok; delete data.err[k]; } else data.err[k] = r.why;
+  }));
+  if (!pick.src) pick.src = tradesIn(data.latest) >= 30 || !data.preview ? "live" : "preview";
+  render();
+}
+const tradesIn = o => o ? Object.values(o.groups).reduce((a, g) => a + g.forms.reduce((b, f) => b + f.n, 0), 0) : 0;
 
-    <div class="debug-panel">
-      <button onclick="forceNextStage()" style="border-color:#ffd700; color:#ffd700;">⏩【UXTO】次へ</button>
-      <button onclick="openGallery()" style="border-color:#fff; color:#fff;">📖 図鑑</button>
-    </div>
-  </main>
-
-  <!-- 各種モーダル -->
-  <div id="modal-evo" class="modal-overlay">
-    <div class="modal-content">
-      <h2 style="color:var(--danger)">⚠️ 特別進化の儀式</h2>
-      <p style="font-size:0.8rem; color:#aaa;">伝説の姿になるための過酷な試練です。<br><strong style="color:var(--danger)">成功率は50%。失敗すると消滅します。</strong></p>
-      <div id="evo-inputs">
-        <div class="input-group">
-          <label style="color:var(--primary);">🎮 ゲームヒーロー形態 (BITPUYO)</label>
-          <input type="text" id="hero-code" placeholder="コード (デモ: BITPUYO2026)">
-          <button onclick="startRitual('hero')" style="width:100%; margin-top:10px;">儀式を開始する</button>
-        </div>
-      </div>
-      <div id="ritual-box">
-        <h3 style="color:#fff; margin:0 0 10px 0;" id="ritual-msg">ハッシュ計算中...</h3>
-        <div class="bar-bg" style="height:15px;"><div id="ritual-bar"></div></div>
-      </div>
-      <button onclick="closeModal('modal-evo')" class="btn-clean" style="width:100%; margin-top:15px;" id="close-evo-btn">やめておく</button>
-    </div>
-  </div>
-
-  <div id="modal-gallery" class="modal-overlay">
-    <div class="modal-content" style="max-width:600px; max-height:80vh;">
-      <h2>📖 全キャラクター図鑑</h2>
-      <div id="gallery-container" style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;"></div>
-      <button onclick="closeModal('modal-gallery')" class="btn-clean" style="width:100%; margin-top:15px;">閉じる</button>
-    </div>
-  </div>
-
-  <div id="toast">メッセージ</div>
-
-  <script>
-    // ==========================================
-    // 🎨 キャラクター画像設定 (ここをご自身の画像URLに差し替えます！)
-    // テスト用に高画質なPokeAPIのアートワークURLを入れています。
-    // ==========================================
-    const POKE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/";
-    
-    // 画像タグを生成する関数 (anim-floatでフワフワさせます)
-    const IMG = (url, anim="anim-float") => `<img src="${url}" class="character-img ${anim}" alt="pet">`;
-
-    const IMAGES = {
-      // 卵 (トゲピーを仮配置)
-      egg:   [IMG(`${POKE_URL}175.png`, "anim-pulse")], 
-      // ひよこ・ベビー期 (ピチュー等)
-      baby:  [IMG(`${POKE_URL}172.png`), IMG(`${POKE_URL}174.png`), IMG(`${POKE_URL}173.png`), IMG(`${POKE_URL}298.png`), IMG(`${POKE_URL}406.png`), IMG(`${POKE_URL}433.png`), IMG(`${POKE_URL}458.png`)],
-      // 子供期 (ピカチュウ等)
-      kid:   [IMG(`${POKE_URL}25.png`), IMG(`${POKE_URL}39.png`), IMG(`${POKE_URL}35.png`), IMG(`${POKE_URL}183.png`), IMG(`${POKE_URL}315.png`), IMG(`${POKE_URL}358.png`), IMG(`${POKE_URL}226.png`)],
-      // 青年期 (ライチュウ等)
-      teen:  [IMG(`${POKE_URL}26.png`), IMG(`${POKE_URL}40.png`), IMG(`${POKE_URL}36.png`), IMG(`${POKE_URL}184.png`), IMG(`${POKE_URL}407.png`), IMG(`${POKE_URL}359.png`), IMG(`${POKE_URL}227.png`)],
-      // 成体期 (伝説のポケモン等)
-      adult: [IMG(`${POKE_URL}150.png`), IMG(`${POKE_URL}249.png`), IMG(`${POKE_URL}250.png`), IMG(`${POKE_URL}383.png`), IMG(`${POKE_URL}382.png`), IMG(`${POKE_URL}384.png`), IMG(`${POKE_URL}483.png`)],
-      // 特別進化: ヒーロー
-      hero:  [IMG(`${POKE_URL}493.png`)], 
-      // 特別進化: 富豪
-      rich:  [IMG(`${POKE_URL}1000.png`)], 
-      // 死亡 (ゴースト)
-      dead:  [IMG(`${POKE_URL}93.png`, "")]
+/* ---------- グラフ: 線と、指やマウスで動く縦線 ---------- */
+function ticks(lo, hi, n) {
+  const raw = (hi - lo) / Math.max(n, 1), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p, out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  return out;
+}
+function lineChart(o) {
+  const box = h("div", { class: "plot", tabindex: "0", role: "group", "aria-label": o.label + "。左右の矢印キーで数字を読めます" });
+  const tip = h("div", { class: "tip", hidden: true });
+  let cur = -1, last = 0;
+  function draw(W) {
+    const H = o.height || 240, L = 46, R = o.right || 14, T = 12, B = 26;
+    const [x0, x1] = o.x;
+    let lo = 0, hi = 0;
+    for (const q of o.series) for (const p of q.pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    for (const r of o.refs || []) { lo = Math.min(lo, r.y); hi = Math.max(hi, r.y); }
+    if (hi - lo < (o.minSpan || 1)) { const m = (o.minSpan || 1) - (hi - lo); hi += m / 2; lo -= m / 2; }
+    const pad = (hi - lo) * .07; lo -= pad; hi += pad;
+    const X = v => L + (v - x0) / Math.max(x1 - x0, 1e-9) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": o.label });
+    for (const v of ticks(lo, hi, 4)) g.append(
+      s("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }),
+      s("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end" }, o.yfmt(v)));
+    let edge = -99;
+    for (const [v, t] of o.xticks(W)) {
+      const w = t.length * 7, px = Math.min(Math.max(X(v), L + w / 2 - 6), W - R - w / 2 + 6);
+      if (px - w / 2 < edge + 8) continue;
+      edge = px + w / 2;
+      g.append(s("text", { x: px, y: H - 6, "text-anchor": "middle" }, t));
+    }
+    for (const v of o.vlines || []) g.append(s("line", { x1: X(v.x), x2: X(v.x), y1: T, y2: H - B, stroke: "var(--axis)", "stroke-width": 1 }), v.name ? s("text", { x: X(v.x) + 5, y: T + 9 }, v.name) : "");
+    for (const r of o.refs || []) g.append(
+      s("line", { x1: L, x2: W - R, y1: Y(r.y), y2: Y(r.y), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
+      s("text", { x: W - R, y: Y(r.y) - 6, "text-anchor": "end", class: "halo" }, r.name));
+    for (const q of o.series) {
+      if (!q.pts.length) continue;
+      const d = q.pts.map((p, i) => (i ? (q.step ? `H${X(p[0]).toFixed(1)}V` : `L${X(p[0]).toFixed(1)} `) : `M${X(p[0]).toFixed(1)} `) + Y(p[1]).toFixed(1)).join("");
+      g.append(s("path", { d, fill: "none", stroke: q.color, "stroke-width": q.w || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      if (q.dot) { const p = q.pts[q.pts.length - 1]; g.append(s("circle", { cx: X(p[0]), cy: Y(p[1]), r: 4.5, fill: q.color, stroke: "var(--surface)", "stroke-width": 2 })); }
+    }
+    const hair = s("line", { y1: T, y2: H - B, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
+    const dots = o.series.filter(q => !q.mute).map(q => [q, s("circle", { r: 4.5, fill: q.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" })]);
+    g.append(hair, ...dots.map(d => d[1]));
+    const show = i => {
+      cur = i;
+      const on = i >= 0 && i < o.stops.length;
+      tip.hidden = !on;
+      hair.setAttribute("visibility", on ? "visible" : "hidden");
+      const x = on ? o.stops[i] : 0;
+      for (const [q, c] of dots) {
+        const y = on ? o.at(q, x) : null;
+        c.setAttribute("visibility", y === null ? "hidden" : "visible");
+        if (y !== null) { c.setAttribute("cx", X(x)); c.setAttribute("cy", Y(y)); }
+      }
+      if (!on) return;
+      hair.setAttribute("x1", X(x)); hair.setAttribute("x2", X(x));
+      tip.replaceChildren(...o.tip(x));
+      const w = tip.offsetWidth, px = X(x);
+      tip.style.transform = `translate(${Math.min(Math.max(px + 12 + w > W ? px - 12 - w : px + 12, 0), Math.max(W - w, 0))}px, 6px)`;
     };
+    const near = e => {
+      const r = g.getBoundingClientRect(), x = x0 + ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (x1 - x0);
+      let b = 0;
+      for (let i = 1; i < o.stops.length; i++) if (Math.abs(o.stops[i] - x) < Math.abs(o.stops[b] - x)) b = i;
+      show(o.stops.length ? b : -1);
+    };
+    g.addEventListener("pointermove", near);
+    g.addEventListener("pointerdown", near);
+    box.onpointerleave = e => { if (e.pointerType === "mouse") show(-1); };
+    box.onkeydown = e => {
+      const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (e.key === "Escape") show(-1);
+      if (!d || !o.stops.length) return;
+      e.preventDefault();
+      show(Math.min(Math.max(cur < 0 ? (d > 0 ? 0 : o.stops.length - 1) : cur + d, 0), o.stops.length - 1));
+    };
+    box.onblur = () => show(-1);
+    box.replaceChildren(g, tip);
+  }
+  new ResizeObserver(e => { const w = Math.round(e[0].contentRect.width); if (w > 0 && w !== last) { last = w; draw(w); } }).observe(box);
+  return box;
+}
+const tipRow = (color, val, name) => h("div", { class: "row" }, h("i", { class: "key", style: `border-color:${color}` }), h("b", {}, val), h("span", {}, name));
+const table = (head, rows, label) => h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": label },
+  h("table", {}, h("thead", {}, h("tr", {}, head.map(c => h("th", { class: c.startsWith("<") ? "l" : null, scope: "col" }, c.replace(/^</, ""))))), h("tbody", {}, rows)));
 
-    const STAGES = [
-      { id: 'egg', name: '🥚 Genesis Egg', maxAge: 11 },
-      { id: 'baby', name: '🐣 Satoshi Baby', maxAge: 71 },
-      { id: 'kid', name: '🐥 Byte Kid', maxAge: 215 },
-      { id: 'teen', name: '🐦 Hash Teen', maxAge: 431 },
-      { id: 'adult', name: '👑 Node Master', maxAge: 719 }
-    ];
-    const LEGENDS = { 'hero': { id: 'hero', name: '⚡ Arcade Satoshi' }, 'rich': { id: 'rich', name: '🔥 Whale Leviathan' } };
+/* ---------- 部品 ---------- */
+function statusBlock() {
+  const o = data.latest, n = data.now, t = Date.now();
+  const last = Math.max(n ? n.t : 0, o ? o.t1 : 0);
+  let kind = "none", ch = "…", title = "まだ記録がありません", body = "最初の記録ができると、ここに表示されます。";
+  if (o && o.done) [kind, ch, title, body] = ["good", "✓", "検証は終わりました", `最後の記録は ${when(last)}。全部の判定が決まったので、記録を止めました。`];
+  else if (last) {
+    const age = t - last;
+    [kind, ch, title] = age < 75 * MIN ? ["good", "✓", "動いています"] : age < 6 * HOUR ? ["warn", "!", "記録が遅れています"] : ["bad", "✕", "記録が止まっています"];
+    body = `最後の記録は${span(age)}前` + (o ? `・最後のまとめは${span(t - o.t)}前` : "・最初のまとめを待っています") + "。15分おきに記録し、4時間おきにまとめます（GitHub が混むと遅れます）。";
+  }
+  if (data.err.now === "net" || data.err.latest === "net") body += " いまは一部のデータを読み込めませんでした。";
+  const live = h("div", { class: "card" }, h("div", { class: "state" }, mark(kind, ch), h("div", {}, h("b", {}, title), h("span", { class: "sub" }, body))));
+  const v = o ? o.valid : 0, looks = o ? o.looks : [6, 10, 14, 21, 28];
+  const open = o ? Object.values(o.groups).filter(g => !g.final) : [1];
+  const next = open.length ? looks.find(x => x > v || (o && open.some(g => !g.looks.some(q => q.look === x)))) : null;
+  const goal = next || looks[looks.length - 1];
+  const prog = h("div", { class: "card" }, h("b", {}, `有効な日 ${v} / ${goal}日`),
+    h("div", { class: "meter", role: "meter", "aria-valuemin": 0, "aria-valuemax": goal, "aria-valuenow": Math.min(v, goal), "aria-label": "有効な日" }, h("i", { style: `width:${Math.min(v / goal, 1) * 100}%` })),
+    h("span", { class: "sub" }, !open.length ? "4つとも判定が決まりました。" : v >= goal ? `${goal}日目の正式な判定を、次のまとめで行います。` : `次の正式な判定は ${goal}日目（早くてあと${goal - v}日）。判定する日は ${looks.join("・")} 日目と、先に決めてあります。`));
+  return h("section", { class: "status" }, live, prog);
+}
 
-    let state = { birthHeight: 0, hp: 100, mood: 100, txJunk: 0, isSick: false, lastAccess: Date.now(), specialEvo: null, titles: [], isDead: false, deathReason: "", variation: 0 };
-    let currentTipHeight = 0;
+function verdictCard(name) {
+  const g = data.latest.groups[name], f = g.final, w = f || g.now, x = w.x;
+  const lastLook = g.looks[g.looks.length - 1];
+  const [kind, ch, label, sub] = f ? VERDICT[f.verdict] : ["none", "…", "判定前", lastLook ? `${lastLook.look}日目は回数が足りず、持ちこし` : "下の数字は途中経過"];
+  const facts = [["形", w.name || "まだ選べない"]];
+  if (x) facts.push(["純益", `${sign(x.net)}bp / 回（費用の前 ${sign(x.gross)}・費用 ${num(x.cost, 1)}）`], ["回数", `${x.n}回・${x.coins}銘柄`], ["プラスの確率", pct(x.p)]);
+  else if (w.why) facts.push(["いま", w.why]);
+  return h("article", { class: "card verdict" }, h("h3", {}, g.title),
+    h("div", { class: "top" }, mark(kind, ch), h("div", {}, h("div", { class: "label" }, label), h("div", { class: "sub" }, sub + (f ? `・${f.look}日目に決定` : "")))),
+    h("dl", {}, facts.map(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
+    w.M ? h("details", {}, h("summary", {}, (f ? "判定" : "途中経過") + "の中身（必須5つ・補助5つ）"),
+      h("ul", { class: "checks" }, Object.entries(CHECKS).map(([k, t]) => {
+        const ok = (w.M[k] ?? w.S[k]);
+        return h("li", {}, h("span", {}, ok ? "✓" : "✕"), h("span", {}, `${k[0] === "M" ? "必須" : "補助"}: ${t}`, h("span", { class: "sub" }, (ok ? "満たす" : "満たさない") + " — " + w.num[k])));
+      })),
+      h("p", { class: "note" }, `形を選んだ日: ${w.train.join("・") || "なし"} ／ 測った日: ${w.test.join("・") || "なし"}`)) : null);
+}
 
-    function loadData() { const d = localStorage.getItem('satoshi_egg_v3'); if(d) state = Object.assign(state, JSON.parse(d)); }
-    function saveData() { localStorage.setItem('satoshi_egg_v3', JSON.stringify(state)); }
+const seg = (items, value, on, label) => h("div", { class: "seg", role: "group", "aria-label": label },
+  items.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === value), onclick: () => on(k) }, t)));
 
-    async function updateNetwork() {
-      if (state.isDead) return renderDead();
-      try {
-        const [tipRes, feeRes] = await Promise.all([fetch('https://mempool.space/api/blocks/tip/height'), fetch('https://mempool.space/api/v1/fees/recommended')]);
-        currentTipHeight = parseInt(await tipRes.text());
-        document.getElementById('mempool-status').innerText = `🌍 Block: ${currentTipHeight} | 🚀 Fee: ${await feeRes.json().then(f=>f.fastestFee)} sat/vB`;
-        if(!state.birthHeight) { state.birthHeight = currentTipHeight; state.variation = Math.floor(Math.random()*7); saveData(); }
-      } catch(e) {}
-    }
+function explorer() {
+  const srcs = [["live", "影の売買"], ["preview", "初日の下見"]].filter(([k]) => k === "live" || data.preview);
+  const o = pick.src === "preview" ? data.preview : data.latest;
+  const go = (k, v) => { pick[k] = v; render(); };
+  const bar = h("div", { class: "filters" }, srcs.length > 1 ? seg(srcs, pick.src, v => go("src", v), "データ") : null, seg(GROUPS, pick.group, v => go("group", v), "市場"), seg(FAMS, pick.fam, v => go("fam", v), "型"));
+  const intro = pick.src === "preview" && data.preview
+    ? `始めた日に、過去${data.preview.hours}時間ぶんの公開履歴で1回だけ計算したものです。いま TWAP を出している人だけに偏り、期間も短いので、判定には使いません。`
+    : "記録を始めてからの全部の合図です（途中経過）。形は15通りを先に決めてあり、後から増やしません。";
+  const head = [h("h2", {}, "中身を見る"), h("p", { class: "lead" }, intro), bar];
+  if (!o) return h("section", {}, head, h("div", { class: "card" }, h("p", { class: "empty" }, "最初のまとめができると、ここに表示されます。")));
+  const name = `${pick.group}-${pick.fam}`, g = o.groups[name];
+  const chosen = (g.final && g.final.form) || (g.now && g.now.form);
+  const most = g.forms.reduce((a, b) => (b.n > a.n ? b : a), g.forms[0]);
+  const id = pick.form[name] || chosen || most.id, form = g.forms.find(f => f.id === id) || most;
+  const choose = k => { pick.form[name] = k; render(); };
+  return h("section", {}, head,
+    h("div", { class: "stack" },
+      h("div", { class: "two" }, curveCard(o, g, form), pathCard(o, pick.group, pick.fam, g)),
+      formsCard(o, g, form, chosen, choose), tradesCard(form)));
+}
 
-    setInterval(() => {
-      if(state.isDead || currentTipHeight === 0) return;
-      const ms = Date.now() - state.lastAccess;
-      const s = Math.floor((ms/1000)%60).toString().padStart(2,'0'), m = Math.floor((ms/60000)%60).toString().padStart(2,'0'), h = Math.floor(ms/3600000).toString().padStart(2,'0');
-      document.getElementById('idle-time').innerText = `${h}:${m}:${s}`;
+function curveCard(o, g, form) {
+  const k = o.notional / 1e4;
+  const cum = f => { let a = 0; return f.curve.map(([t, v]) => [t * MIN, (a += v) * k]); };
+  const all = g.forms.filter(f => f.n).map(f => ({ f, pts: cum(f) }));
+  const card = h("article", { class: "card" }, h("h3", {}, `損益の積み重ね — ${form.name}`), h("div", { class: "sub" }, `1回 ${num(o.notional)}ドルずつ売買した場合の合計（費用を引いた後）`));
+  if (!all.length) return put(card, [h("p", { class: "empty" }, "この組み合わせの影の売買は、まだありません。")]);
+  const me = all.find(q => q.f.id === form.id), others = all.filter(q => q.f.id !== form.id);
+  const ts = all.flatMap(q => q.pts.map(p => p[0]));
+  const x0 = pickStart(o, ts), x1 = Math.max(o.t1 || o.t, ...ts);
+  const val = (pts, x) => { let v = 0; for (const p of pts) { if (p[0] > x) break; v = p[1]; } return v; };
+  const line = pts => [[x0, 0], ...pts, [x1, pts.length ? pts[pts.length - 1][1] : 0]];
+  const stops = me ? [...new Set(me.pts.map(p => p[0]))] : [];
+  return put(card, [
+    lineChart({
+      label: `損益の積み重ね（${form.name}）`, x: [x0, x1], stops, minSpan: 2,
+      series: [...others.map(q => ({ pts: line(q.pts), color: "var(--muted)", w: 1.5, step: true, mute: true })), ...(me ? [{ pts: line(me.pts), color: "var(--accent)", w: 2, step: true, dot: true, raw: me.pts }] : [])],
+      yfmt: v => (v < 0 ? "−$" : "$") + num(Math.abs(v), Math.abs(v) < 10 && v % 1 ? 1 : 0), xticks: W => dayTicks(x0, x1, W),
+      at: (q, x) => val(q.raw, x),
+      tip: x => {
+        const n = me.pts.filter(p => p[0] <= x).length, r = others.map(q => val(q.pts, x));
+        return [h("div", { class: "when" }, when(x)), tipRow("var(--accent)", usd(val(me.pts, x)), `${n}回の合計`), r.length ? tipRow("var(--muted)", `${usd(Math.min(...r))} 〜 ${usd(Math.max(...r))}`, `ほかの${r.length}通り`) : ""];
+      },
+    }),
+    h("div", { class: "legend" }, h("span", {}, h("i", { class: "key", style: "border-color:var(--accent)" }), form.name), others.length ? h("span", {}, h("i", { class: "key", style: "border-color:var(--muted)" }), `ほかの${others.length}通り`) : null)]);
+}
+const pickStart = (o, ts) => o.t0 ? Math.min(o.t0, ...ts) : Math.min(o.t - (o.hours || 80) * HOUR, ...ts);
+function dayTicks(a, b, W) {
+  const days = (b - a) / (24 * HOUR), every = Math.max(1, Math.ceil(days / Math.max(Math.floor(W / 80), 1))), out = [];
+  const d = new Date(a); d.setHours(0, 0, 0, 0);
+  if (d.getTime() < a) d.setDate(d.getDate() + 1);
+  for (; d.getTime() <= b; d.setDate(d.getDate() + every)) out.push([d.getTime(), `${d.getMonth() + 1}/${d.getDate()}`]);
+  return out.length ? out : [[a, when(a)], [b, when(b)]];
+}
 
-      const mult = state.isSick ? 2 : 1;
-      let curHp = Math.max(0, state.hp - (ms/86400000) * 50 * mult);
-      let curMood = Math.max(0, state.mood - (ms/43200000) * 50 * mult);
+function pathCard(o, group, fam, g) {
+  const fade = fam === "fade", rows = (o.paths[group] || {})[fade ? "end" : "start"] || [], sg = fade ? -1 : 1;
+  const colors = ["var(--o1)", "var(--o2)", "var(--o3)"], step = o.path_step, before = o.path_before;
+  const nm = r => r.hi === null ? `風 ${r.lo} 以上` : `風 ${r.lo}〜${r.hi}`;
+  const use = rows.map((r, i) => ({ r, name: nm(r), color: colors[i], n: r.n, y: r.y && r.y.map(v => v * sg) })).filter(q => q.y && q.n >= 3);
+  const card = h("article", { class: "card" }, h("h3", {}, fade ? "風が止んだ後、逆向きに持った時の値動き" : "風が吹き始めた後、同じ向きに持った時の値動き"),
+    h("div", { class: "sub" }, "平均・費用を引く前（bp = 0.01%）。点線を上回れば、費用より大きく動いたことになります"));
+  if (!use.length) return put(card, [h("p", { class: "empty" }, "3回以上そろった強さの風が、まだありません。")]);
+  const xs = use[0].y.map((_, i) => i * step - before);
+  return put(card, [
+    lineChart({
+      label: card.firstChild.textContent, x: [xs[0], xs[xs.length - 1]], stops: xs, minSpan: 10,
+      series: use.map(q => ({ pts: q.y.map((v, i) => [xs[i], v]), color: q.color, q })),
+      refs: isNum(g.cost) ? [{ y: g.cost, name: `費用 ${num(g.cost, 0)}bp` }] : [], vlines: [{ x: 0 }],
+      yfmt: v => sign(v, 0).replace("±", ""), xticks: W => [[0, "合図"], [60, "1時間後"], [120, "2時間後"], [180, "3時間後"], [240, "4時間後"]].filter((_, i) => W > 420 || i % 2 === 0),
+      at: (q, x) => q.q.y[xs.indexOf(x)],
+      tip: x => [h("div", { class: "when" }, x < 0 ? `合図の${-x}分前` : x === 0 ? "合図の時" : `合図の${x}分後`),
+        ...use.map(q => { const i = xs.indexOf(x); return tipRow(q.color, `${sign(q.y[i])}bp`, `±${num(q.r.se[i], 1)}・${q.name}`); })],
+    }),
+    h("div", { class: "legend" }, use.map(q => h("span", {}, h("i", { class: "key", style: `border-color:${q.color}` }), `${q.name}（${q.n}回）`)), h("span", {}, h("i", { class: "key dash", style: "border-color:var(--ink-2)" }), "往復の費用")),
+    h("details", {}, h("summary", {}, "数字で見る"), table(["<合図から", ...use.map(q => q.name)], [5, 15, 30, 60, 120, 240].filter(m => xs.includes(m)).map(m =>
+      h("tr", {}, h("td", {}, `${m}分後`), use.map(q => h("td", {}, `${sign(q.y[xs.indexOf(m)])}bp`)))), "値動きの表"))]);
+}
 
-      if (Math.random() < 0.001 && state.txJunk < 5) {
-        state.txJunk++; if (state.txJunk >= 3 && Math.random() < 0.3) state.isSick = true;
-        saveData(); renderJunks();
-      }
+function formsCard(o, g, form, chosen, choose) {
+  const k = o.notional / 1e4;
+  return h("article", { class: "card" }, h("h3", {}, "形ごとの成績"), h("div", { class: "sub" }, "行を選ぶと、上のグラフと下の売買が切りかわります"),
+    table(["<形", "回数", "費用の前", "費用", "純益", "勝率", "プラスの確率", "合計"], g.forms.map(f =>
+      h("tr", { class: "pick", "aria-selected": String(f.id === form.id), onclick: () => choose(f.id) },
+        h("td", {}, h("i", { class: "swatch" }), h("button", { type: "button" }, `風${f.w}・${f.h}分`), f.id === chosen ? h("span", { class: "sub" }, "（前半で選んだ形）") : null),
+        h("td", {}, num(f.n)), h("td", {}, sign(f.gross)), h("td", {}, num(f.cost, 1)), h("td", {}, h("b", {}, sign(f.net))), h("td", {}, pct(f.win)), h("td", {}, pct(f.p)), h("td", {}, f.n ? usd(f.net * f.n * k) : "—"))), "形ごとの成績の表"),
+    h("p", { class: "note" }, "費用の前・費用・純益は1回あたりの bp（0.01%）。費用は手数料とスプレッドと滑りの往復ぶん。良かった形だけを見ると、まぐれを拾います。判定は、前半で選んだ形を後半で測った数字だけで行います。"));
+}
 
-      if (curHp <= 0) { state.hp = 0; die("💀 餓死しました..."); return; }
-      const age = currentTipHeight - state.birthHeight;
-      if (age >= 1008) { die("👼 老衰 (天寿を全うしました)"); return; }
+function tradesCard(form) {
+  const rows = form.last.slice().reverse().slice(0, 20);
+  return h("article", { class: "card" }, h("h3", {}, `最近の影の売買 — ${form.name}`),
+    rows.length ? table(["<入った時刻", "<銘柄", "<向き", "風", "持った時間", "純益", "<出た理由"], rows.map(([a, b, label, d, gross, cost, net, why, wind]) =>
+      h("tr", {}, h("td", {}, when(a * MIN)), h("td", { class: "l" }, label), h("td", { class: "l" }, side(d)), h("td", {}, num(wind, 2)), h("td", {}, `${b - a}分`), h("td", {}, h("b", {}, `${sign(net)}bp`)), h("td", { class: "l" }, why))), "最近の影の売買の表")
+      : h("p", { class: "empty" }, "この形の影の売買は、まだありません。"));
+}
 
-      document.getElementById('hp-text').innerText = `${Math.floor(curHp)}/100`; document.getElementById('hp-bar').style.width = `${curHp}%`;
-      document.getElementById('mood-text').innerText = `${Math.floor(curMood)}/100`; document.getElementById('mood-bar').style.width = `${curMood}%`;
-      document.getElementById('age-text').innerText = age;
-      document.getElementById('sick-indicator').style.display = state.isSick ? 'block' : 'none';
-      renderStage(age);
-    }, 1000);
+function windBlock() {
+  const n = data.now;
+  if (!n) return null;
+  const old = Date.now() - n.t > 75 * MIN, max = Math.max(...n.winds.map(w => Math.abs(w.r)), .2);
+  return h("section", {}, h("h2", {}, "いま吹いている風"),
+    h("p", { class: "lead" }, `${when(n.t)} の記録。動いている TWAP の強さを、その銘柄の24時間の平均の売買代金と比べた割合です。20% を超えると合図の候補になります。`),
+    h("div", { class: "card" + (old ? " stale" : "") }, n.winds.length ? table(["<銘柄", "<種類", "<向き", "<強さ", "TWAP", "終わる予定"], n.winds.slice(0, 15).map(w =>
+      h("tr", {}, h("td", {}, h("b", {}, w.label)), h("td", { class: "l sub" }, KIND[w.kind] || w.kind), h("td", { class: "l" }, side(w.r)),
+        h("td", { class: "l" }, h("i", { class: "bar", style: `width:${Math.max(Math.abs(w.r) / max * 110, 2).toFixed(0)}px;background:${w.r > 0 ? "var(--up)" : "var(--down)"}` }), " ", pct(Math.abs(w.r), 0)),
+        h("td", {}, `${w.n}本`), h("td", {}, w.end > Date.now() ? `あと${span(w.end - Date.now())}` : "まもなく"))), "いま吹いている風の表")
+      : h("p", { class: "empty" }, "いまは、大きな風は吹いていません。"),
+    n.big.length ? h("details", {}, h("summary", {}, `この24時間に見つけた大きい TWAP（${n.big.length}本）`), table(["<始まり", "<銘柄", "<向き", "強さ", "予定の長さ", "<いま"], n.big.map(b =>
+      h("tr", {}, h("td", {}, when(b.t)), h("td", { class: "l" }, b.label), h("td", { class: "l" }, side(b.d)), h("td", {}, pct(b.r, 0)), h("td", {}, span(b.m * MIN)), h("td", { class: "l" }, b.s))), "大きい TWAP の表")) : null));
+}
 
-    function applyDrops() {
-      const ms = Date.now() - state.lastAccess, mult = state.isSick ? 2 : 1;
-      state.hp = Math.max(0, state.hp - (ms/86400000)*50*mult); state.mood = Math.max(0, state.mood - (ms/43200000)*50*mult);
-      state.lastAccess = Date.now();
-    }
+function healthBlock() {
+  const o = data.latest;
+  if (!o) return null;
+  const x = o.health;
+  return h("section", {}, h("h2", {}, "記録の健康状態"), h("p", { class: "lead" }, "1日（UTC）のうち18時間以上、間を空けずに見ていた日だけを「有効な日」として判定に使います。"),
+    h("div", { class: "card" }, h("div", { class: "days" }, o.days.slice(-14).reverse().map(d =>
+      h("div", { class: "day" }, h("span", {}, d.d.slice(5).replace("-", "/")), h("span", { class: "track" }, h("i", { style: `width:${Math.min(d.h / 24, 1) * 100}%` }), h("u", {})), h("span", {}, `${num(d.h, 1)}時間 `, h("span", { class: "sub" }, d.ok ? "✓ 有効" : d.done ? "✕ 数えない" : "… 途中"))))),
+      h("ul", { class: "facts" },
+        h("li", {}, `記録 ${num(x.n)}回・間隔の中央値 ${num(x.gap_med, 0)}分・60分を超えて空いた ${x.n_gap}回（最長 ${num(x.gap_max, 0)}分）`),
+        h("li", {}, `見た TWAP ${num(x.tw)}本。うち大きいもの ${x.big}本、続きを見失った大きいもの ${x.lost_big}本`),
+        h("li", {}, `終わった ${num(x.ended)}本のうち、予定より前に終わったもの ${num(x.early)}本（${x.ended ? pct(x.early / x.ended) : "—"}）`),
+        x.px.n ? h("li", {}, `点検: 再現に使った値段と、同じ頃の板の真ん中とのずれ ${num(x.px.med, 1)}bp（中央値・${num(x.px.n)}回）`) : null,
+        h("li", {}, `通信の失敗 ${x.fail}回・混みすぎ（429）${x.n429}回・読めなかった記録 ${x.bad}件・足が読めなかった銘柄 ${x.candle_fail}`))));
+}
 
-    function action(type) {
-      if(state.isDead) return;
-      applyDrops();
-      const chara = document.querySelector('.character-img');
-      if(chara) { chara.classList.remove('anim-jump'); void chara.offsetWidth; chara.classList.add('anim-jump'); }
+function words() {
+  const w = [
+    ["TWAP", "大きな注文を、数分〜数日に分けて少しずつ出す仕組み。出している最中は、同じ向きの注文が続く。"],
+    ["風", "動いている TWAP の1分あたりの金額（買い−売り）を、その銘柄のふだんの1分あたりの売買代金で割ったもの。風 0.5 なら、ふだんの半分の売買が上乗せされている。"],
+    ["追い風・吹き返し", "追い風は、風が吹き始めたら同じ向きに乗り、弱まったら降りる。吹き返しは、10分以上続いた風が止んだら、逆向きに持つ。"],
+    ["薄い市場・主な無期限", "薄い市場は HIP-3（株や指数などの無期限先物）と現物。主な無期限は BTC などの本体の先物。"],
+    ["bp", "0.01%。500ドルの売買なら、10bp は 0.5ドル。"],
+    ["費用", "手数料の往復・スプレッド・滑り。悪い方に見積もっている。"],
+    ["プラスの確率", "売買を4時間のかたまりごとに引き直して、平均がプラスになった割合。97.5% 以上が合格の条件の1つ。"],
+  ];
+  return h("section", {}, h("h2", {}, "ことばの説明"), h("div", { class: "card" }, h("dl", { class: "words" }, w.map(([a, b]) => [h("dt", {}, a), h("dd", {}, b)]))));
+}
 
-      if (type === 'feed') { state.hp = Math.min(100, state.hp + 20); showToast("🍖 HP回復！"); createParticles('❤️', '#ff4e50'); }
-      else if (type === 'play') { if(state.isSick) { showToast("⚠️ 病気で遊べない！"); return; } state.mood = Math.min(100, state.mood + 30); showToast("🎮 ごきげんUP！"); createParticles('♪', '#ffd700'); }
-      else if (type === 'clean') { if(state.txJunk===0) { showToast("🧹 綺麗です"); return; } state.txJunk = 0; showToast("🧹 メモリ解放完了！"); createParticles('✨', '#66fcf1'); renderJunks(); }
-      else if (type === 'cure') { if(!state.isSick) { showToast("💉 健康です"); return; } state.isSick = false; showToast("💉 バグ修正完了！"); createParticles('💊', '#00f5d4'); document.getElementById('sick-indicator').style.display='none'; }
-      saveData();
-    }
-
-    function createParticles(char, color) {
-      const c = document.getElementById('character-container');
-      for(let i=0; i<5; i++) {
-        let p = document.createElement('div'); p.className = 'particle'; p.innerText = char; p.style.color = color;
-        p.style.left = (40 + Math.random()*20) + '%'; p.style.top = (40 + Math.random()*20) + '%';
-        p.style.animationDuration = (0.5 + Math.random()*0.5) + 's';
-        c.appendChild(p); setTimeout(()=>p.remove(), 1000);
-      }
-    }
-
-    function renderJunks() {
-      const c = document.getElementById('junks-container'); c.innerHTML = '';
-      for(let i=0; i<state.txJunk; i++) {
-        let j = document.createElement('div'); j.className = 'junk-icon'; j.innerText = '💩'; // ゴミアイコン
-        j.style.left = (10 + Math.random()*80) + '%'; j.style.top = (60 + Math.random()*30) + '%'; c.appendChild(j);
-      }
-    }
-
-    let lastStageId = "";
-    function renderStage(age) {
-      let currentStage = STAGES[STAGES.length-1];
-      if (age >= 720 && state.specialEvo) currentStage = LEGENDS[state.specialEvo];
-      else { for (let s of STAGES) { if (age <= s.maxAge) { currentStage = s; break; } } }
-      
-      if (lastStageId !== currentStage.id && lastStageId !== "") { state.variation = Math.floor(Math.random()*7); saveData(); createParticles('🌟', '#fff'); }
-      lastStageId = currentStage.id;
-
-      document.getElementById('stage-text').innerText = currentStage.name;
-      const imgArr = IMAGES[currentStage.id];
-      const imgTag = imgArr[state.variation % imgArr.length];
-      const disp = document.getElementById('character-display');
-      if(disp.innerHTML !== imgTag) disp.innerHTML = imgTag;
-    }
-
-    function die(reason) { state.isDead = true; state.deathReason = reason; if (state.specialEvo) state.titles.push(`前世: ${LEGENDS[state.specialEvo].name}`); saveData(); renderDead(); }
-    function renderDead() {
-      document.getElementById('stage-text').innerText = state.deathReason; document.getElementById('character-display').innerHTML = IMAGES['dead'][0];
-      document.getElementById('hp-bar').style.width = `0%`; document.getElementById('mood-bar').style.width = `0%`;
-      document.getElementById('action-buttons').innerHTML = `<button class="btn-full" onclick="reincarnate()">♻️ 転生する (卵から)</button>`;
-      document.getElementById('junks-container').innerHTML = ''; document.getElementById('sick-indicator').style.display='none';
-    }
-    function reincarnate() { state = { birthHeight: 0, hp: 100, mood: 100, txJunk: 0, isSick: false, lastAccess: Date.now(), specialEvo: null, titles: state.titles, isDead: false, deathReason: "", variation: 0 }; saveData(); location.reload(); }
-
-    function openEvoModal() {
-      const age = currentTipHeight - state.birthHeight;
-      if(age < 432) { showToast("⚠️ まだ成体ではありません"); return; }
-      if(state.specialEvo) { showToast("⚠️ 既に伝説です"); return; }
-      document.getElementById('evo-inputs').style.display = 'block'; document.getElementById('ritual-box').style.display = 'none'; document.getElementById('modal-evo').style.display = 'flex';
-    }
-    function startRitual(type) {
-      if(type === 'hero' && document.getElementById('hero-code').value !== 'BITPUYO2026') { showToast("❌ コードが違います"); return; }
-      document.getElementById('evo-inputs').style.display = 'none'; document.getElementById('close-evo-btn').style.display = 'none';
-      const rBox = document.getElementById('ritual-box'), rBar = document.getElementById('ritual-bar'), rMsg = document.getElementById('ritual-msg');
-      rBox.style.display = 'block'; rBar.style.width = '0%'; rMsg.innerText = "ハッシュ計算中..."; rMsg.style.color = "#fff";
-
-      let prog = 0;
-      let intv = setInterval(() => {
-        prog += Math.random() * 15;
-        if(prog >= 100) {
-          clearInterval(intv); rBar.style.width = '100%';
-          if (Math.random() < 0.5) {
-            rMsg.innerText = "🌟 儀式成功！！"; rMsg.style.color = "#ffd700";
-            setTimeout(() => { state.specialEvo = type; state.birthHeight -= 720; saveData(); closeModal('modal-evo'); showToast("🌟 伝説の姿に進化した！"); lastStageId=""; }, 1500);
-          } else {
-            rMsg.innerText = "💥 オーバーヒート！"; rMsg.style.color = "#ff4e50";
-            setTimeout(() => { closeModal('modal-evo'); die("💥 儀式の負荷に耐えきれず消滅した..."); }, 1500);
-          }
-        } else rBar.style.width = prog + '%';
-      }, 300);
-    }
-
-    function forceNextStage() {
-      if (state.isDead || currentTipHeight === 0) return;
-      const age = currentTipHeight - state.birthHeight; let next = 0;
-      if(age<12) next=12; else if(age<72) next=72; else if(age<216) next=216; else if(age<432) next=432;
-      else { showToast("⚠️ これ以上は通常進化しません"); return; }
-      state.birthHeight = currentTipHeight - next; saveData(); showToast("⏩ ブロック早送り");
-    }
-
-    function openGallery() {
-      const c = document.getElementById('gallery-container'); c.innerHTML = '';
-      const order = [{name:"Egg", arr:IMAGES.egg}, {name:"Baby", arr:IMAGES.baby}, {name:"Kid", arr:IMAGES.kid}, {name:"Teen", arr:IMAGES.teen}, {name:"Adult", arr:IMAGES.adult}, {name:"Hero", arr:IMAGES.hero}, {name:"Dead", arr:IMAGES.dead}];
-      order.forEach(st => {
-        st.arr.forEach((img, idx) => {
-          let d = document.createElement('div'); d.style = "background:rgba(0,0,0,0.5); border:1px solid #333; padding:10px; border-radius:10px; width:90px; text-align:center;";
-          d.innerHTML = `<div style="height:60px; display:flex; justify-content:center; align-items:center;">${img.replace('anim-float', '').replace('max-width: 180px', 'max-width: 60px; max-height: 60px')}</div><div style="font-size:0.6rem; color:#888; margin-top:5px;">${st.name} ${idx}</div>`;
-          c.appendChild(d);
-        });
-      });
-      document.getElementById('modal-gallery').style.display = 'flex';
-    }
-
-    function closeModal(id) { document.getElementById(id).style.display = 'none'; document.getElementById('close-evo-btn').style.display = 'block'; }
-    function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.opacity = 1; setTimeout(() => t.style.opacity = 0, 2000); }
-
-    window.onload = () => { loadData(); updateNetwork(); renderJunks(); setInterval(updateNetwork, 60000); };
-  </script>
+/* ---------- 組み立て ---------- */
+function render() {
+  const o = data.latest, app = document.getElementById("app"), y = scrollY;
+  const nothing = !o && !data.now && !data.preview;
+  put(app, []);
+  app.replaceChildren(...[
+    statusBlock(),
+    o && o.changed.length ? h("p", { class: "card" }, h("b", {}, "事前登録と違う数字で計算しています: "), o.changed.join(" ／ ")) : null,
+    o ? h("section", {}, h("h2", {}, "判定"), h("p", { class: "lead" }, "前半の日で形を1つ選び、後半の日でそのまま測ります。合格の条件は、損益を見る前に決めました。"), h("div", { class: "verdicts" }, GROUPS.flatMap(([g]) => FAMS.map(([f]) => verdictCard(`${g}-${f}`))))) : null,
+    nothing && Object.values(data.err).includes("net") ? h("p", { class: "empty" }, "データを読み込めませんでした。通信を確かめて、ページを開き直してください。") : explorer(),
+    windBlock(), healthBlock(), words()].filter(Boolean));
+  scrollTo(0, y);
+  const link = (t, u) => h("a", { href: u }, t), base = `https://github.com/${REPO}`;
+  document.getElementById("links").replaceChildren(link("合格の条件（事前登録）", `${base}/blob/main/docs/事前登録.md`), "　", link("記録と売買の一覧", `${base}/tree/${BRANCH}`), "　", link("動いている仕事", `${base}/actions`), "　", link("コード", base));
+}
+refresh();
+setInterval(refresh, 5 * MIN);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
 </body>
 </html>

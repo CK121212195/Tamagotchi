@@ -9,7 +9,7 @@ SH = os.path.join(ROOT, "tools", "data_branch.sh")
 
 
 def sh(remote, *a, ok=True):
-    e = dict(os.environ, DATA_REMOTE=str(remote), DATA_BRANCH="data", DATA_WAIT="0", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+    e = dict(os.environ, DATA_REMOTE=f"file://{remote}", DATA_BRANCH="data", DATA_WAIT="0", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
     r = subprocess.run(["bash", SH, *map(str, a)], env=e, capture_output=True, text=True, timeout=60)
     assert (r.returncode == 0) == ok, r.stdout + r.stderr
     return r.stdout
@@ -49,6 +49,8 @@ def test_two_jobs_write_at_once(remote, tmp_path):
     put(c, "raw/2.json", "2")
     put(d, "site/latest.json", "y")
     sh(remote, "push", d, "まとめ 2")
+    shallow = subprocess.run(["git", "-C", str(c), "rev-parse", "--is-shallow-repository"], capture_output=True, text=True, check=True).stdout.strip()
+    assert shallow == "true"
     sh(remote, "push", c, "記録 2")
     assert files(remote) == ["raw/1.json", "raw/2.json", "site/latest.json"]
     assert "ありません" in sh(remote, "push", c, "変わりなし")

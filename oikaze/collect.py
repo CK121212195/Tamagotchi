@@ -30,15 +30,21 @@ def waiting(q):
     return bool(q["trig"]) and not q["act"]
 
 
+def big(q, rule):
+    """調べる銘柄になりうる、大きい TWAP か。売買が少なすぎる市場のものは除く（売買代金は日々動くので、基準の半分までは見ておく）。"""
+    return q["r"] >= rule["hot_r24"] and q["s"] * q["px"] / q["m"] >= q["r"] * rule["min_base"] / 2
+
+
 def due(q, t, rule, co):
     """履歴を見に行く急ぎ具合。0 = 今回はいらない。"""
     if q["fin"]:
         return 0
-    if q["r"] >= rule["hot_r24"]:
-        return 3
-    if q["chk"] == 0 or (q["flag"] and not q["fseen"]) or (not waiting(q) and t >= sched(q)):
-        return 2
-    return 1 if t - q["chk"] >= co["check_min"] * MIN else 0
+    b = big(q, rule)
+    if q["chk"] == 0 or q["miss"] or (q["flag"] and not q["fseen"]) or (not waiting(q) and t >= sched(q)) or (b and waiting(q)):
+        return 3 if b else 2
+    if t - q["chk"] < (co["big_min"] if b else co["check_min"]) * MIN:
+        return 0
+    return 2 if b else 1
 
 
 def run(cfg, client, state, meta=None, log=print):
@@ -194,9 +200,7 @@ def prune(state, t):
 
 def view(cfg, mk, state, rec, net, alive, t):
     """画面の「いまの風」。24時間の平均の売買代金に対する割合で並べる。"""
-    rule, winds, big = cfg["rule"], [], []
-    lab = lambda c: mk.coins[c].label if c in mk.coins else c
-    kind = lambda c: mk.coins[c].kind if c in mk.coins else "?"
+    rule, winds, large = cfg["rule"], [], []
     for c, r in net.items():
         x = mk.coins.get(c)
         if x is None or abs(r) < 0.02 or x.base < rule["min_base"]:
@@ -209,11 +213,12 @@ def view(cfg, mk, state, rec, net, alive, t):
                           hs=round((b[2] + b[3]) / 2, 2) if b and b[2] is not None and b[3] is not None else None))
     winds.sort(key=lambda w: -abs(w["r"]))
     for k, q in state["tw"].items():
-        if q["r"] >= rule["hot_r24"] and t - t0_of(q) <= 24 * HOUR:
+        x = mk.coins.get(q["c"])
+        if q["r"] >= rule["hot_r24"] and t - t0_of(q) <= 24 * HOUR and x is not None and x.base >= rule["min_base"]:
             s = "条件待ち" if waiting(q) else "動いている" if not q["fin"] and t < sched(q) else "終わった"
-            big.append(dict(c=q["c"], label=lab(q["c"]), kind=kind(q["c"]), d=q["d"], r=q["r"], m=q["m"], t=t0_of(q), s=s))
-    big.sort(key=lambda b: -b["t"])
-    return dict(v=1, t=t, n_list=rec["list"]["n"], n_track=sum(not q["fin"] for q in state["tw"].values()), winds=winds[:30], big=big[:40],
+            large.append(dict(c=q["c"], label=x.label, kind=x.kind, d=q["d"], r=q["r"], m=q["m"], t=t0_of(q), s=s))
+    large.sort(key=lambda b: -b["t"])
+    return dict(v=1, t=t, n_list=rec["list"]["n"], n_track=sum(not q["fin"] for q in state["tw"].values()), winds=winds[:30], big=large[:40],
                 run=rec.get("run", ""), net=rec["net"])
 
 
