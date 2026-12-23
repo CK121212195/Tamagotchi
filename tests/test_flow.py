@@ -254,6 +254,32 @@ def test_recompute_gives_same_answer(world):
         os.replace(p + ".keep", p)
 
 
+def test_stops_when_all_decided(world, tmp_path, monkeypatch):
+    """4つの判定が全部決まったら、結果を書いてから、記録もまとめも自動で止まる。"""
+    import shutil
+    w, root, o, _ = world
+    d = str(tmp_path / "data")
+    shutil.copytree(root, d)
+    assert not o["done"]
+    monkeypatch.setattr(net, "Client", lambda cfg, log=None, C=net.Client: C(cfg, w.now, w.sleep, log, w.fetch))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    a = ["--data", d, "--state", str(tmp_path / "state" / "s.json")]
+    L = store.read_json(settle.ledger_path(d))
+    last = config.RULE["looks"][-1]
+    for looks in L["groups"].values():                                          # まだ決まっていない組は、28日目でも足りなかったことにする
+        if not settle.final_of(looks, config.RULE["looks"]):
+            looks.append(dict(looks[-1], look=last))
+    store.write_json(settle.ledger_path(d), L, indent=1)
+    settle.run(d, config.default(), None, {}, lambda s: None)
+    o2 = store.read_json(os.path.join(d, "site", "latest.json"))
+    assert o2["done"] and {g["final"]["verdict"] for g in o2["groups"].values()} > {"INSUFFICIENT"}
+    with open(os.path.join(d, "README.md"), encoding="utf-8") as f:
+        assert "足りないまま終わり（28日目）" in f.read()
+    n, t = len(store.raw_files(d)), os.path.getmtime(os.path.join(d, "site", "latest.json"))
+    assert entry.main(["collect"] + a) == 0 and entry.main(["settle"] + a) == 0
+    assert len(store.raw_files(d)) == n and os.path.getmtime(os.path.join(d, "site", "latest.json")) == t
+
+
 def test_settle_survives_trouble(world, tmp_path):
     """足が読めない・記録が1つ壊れている、でも止まらない。足が欠けている時は、正式な判定をしない。"""
     import shutil

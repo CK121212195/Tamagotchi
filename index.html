@@ -139,7 +139,7 @@ const VERDICT = {
   GO_SMALL: ["good", "✓", "合格", "少額で試す価値あり"],
   MARGINAL: ["warn", "!", "ぎりぎり合格", "$100 までなら試す価値あり"],
   GO_TEST: ["warn", "!", "$100 だけなら試す価値あり", "合格には届いていない"],
-  INSUFFICIENT: ["none", "…", "回数が足りない", "まだ判定できない"],
+  INSUFFICIENT: ["none", "–", "判定できないまま終わり", "回数か銘柄の数が足りなかった"],
   NO_GO: ["bad", "✕", "不合格", "費用を引くと残らない"],
 };
 const CHECKS = {
@@ -321,7 +321,7 @@ function statusBlock() {
 function verdictCard(name) {
   const g = data.latest.groups[name], f = g.final, w = f || g.now, x = w.x;
   const lastLook = g.looks[g.looks.length - 1];
-  const [kind, ch, label, sub] = f ? VERDICT[f.verdict] : ["none", "…", "判定前", lastLook ? `${lastLook.look}日目は回数が足りず、持ちこし` : "下の数字は途中経過"];
+  const [kind, ch, label, sub] = f ? VERDICT[f.verdict] : ["none", "…", "判定前", lastLook ? `${lastLook.look}日目は回数か銘柄の数が足りず、持ちこし` : "下の数字は途中経過"];
   const facts = [["形", w.name || "まだ選べない"]];
   if (x) facts.push(["純益", `${sign(x.net)}bp / 回（費用の前 ${sign(x.gross)}・費用 ${num(x.cost, 1)}）`], ["回数", `${x.n}回・${x.coins}銘柄`], ["プラスの確率", pct(x.p)]);
   else if (w.why) facts.push(["いま", w.why]);
