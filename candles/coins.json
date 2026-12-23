@@ -167,6 +167,12 @@
 "fee":0.9,
 "since":1797998903989
 },
+"xyz:MU":{
+"kind":"hip3",
+"label":"xyz:MU",
+"fee":0.9,
+"since":1798016773940
+},
 "xyz:NVDA":{
 "kind":"hip3",
 "label":"xyz:NVDA",
