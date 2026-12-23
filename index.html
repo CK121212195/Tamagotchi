@@ -296,16 +296,17 @@ const table = (head, rows, label) => h("div", { class: "scroll", tabindex: "0", 
 function statusBlock() {
   const o = data.latest, n = data.now, t = Date.now();
   const last = Math.max(n ? n.t : 0, o ? o.t1 : 0);
-  let kind = "none", ch = "…", title = "まだ記録がありません", body = "最初の記録ができると、ここに表示されます。";
+  let kind = "none", ch = "…", title = "まだ記録がありません", body = "最初の記録ができると、ここに表示されます。", fix = null;
   if (!last && Object.values(data.err).includes("net")) [kind, ch, title, body] = ["warn", "!", "記録を読み込めませんでした", "通信を確かめて、ページを開き直してください。記録そのものは、このページとは別に進んでいます。"];
   else if (o && o.done) [kind, ch, title, body] = ["good", "✓", "検証は終わりました", `最後の記録は ${when(last)}。全部の判定が決まったので、記録を止めました。`];
   else if (last) {
     const age = t - last;
     [kind, ch, title] = age < 75 * MIN ? ["good", "✓", "動いています"] : age < 6 * HOUR ? ["warn", "!", "記録が遅れています"] : ["bad", "✕", "記録が止まっています"];
     body = `最後の記録は${span(age)}前` + (o ? `・最後のまとめは${span(t - o.t)}前` : "・最初のまとめを待っています") + "。15分おきに記録し、4時間おきにまとめます（GitHub が混むと遅れます）。";
+    if (kind !== "good") fix = [" 再開するには、", h("a", { href: `https://github.com/${REPO}/actions/workflows/collect.yml` }, "GitHub の「記録」のページ"), "で Run workflow を1回押します。"];
   }
   if (last && (data.err.now === "net" || data.err.latest === "net")) body += " いまは一部のデータを読み込めませんでした。";
-  const live = h("div", { class: "card" }, h("div", { class: "state" }, mark(kind, ch), h("div", {}, h("b", {}, title), h("span", { class: "sub" }, body))));
+  const live = h("div", { class: "card" }, h("div", { class: "state" }, mark(kind, ch), h("div", {}, h("b", {}, title), h("span", { class: "sub" }, body, fix))));
   const v = o ? o.valid : 0, looks = o ? o.looks : [6, 10, 14, 21, 28];
   const open = o ? Object.values(o.groups).filter(g => !g.final) : [1];
   const next = open.length ? looks.find(x => x > v || (o && open.some(g => !g.looks.some(q => q.look === x)))) : null;

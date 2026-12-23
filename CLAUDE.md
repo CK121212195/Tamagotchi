@@ -10,7 +10,7 @@ Hyperliquid の大口 TWAP に乗る戦略を、注文を出さずに検証す�
 - **途中経過を「合格」と呼ばない。** 正式な判定は `decisions.json` にあるものだけ。
 - 注文の口（exchange）にはつながない。鍵を扱わない。
 - 公開リポジトリ。個人情報・持ち主のほかの BOT の話・手元のパスを書かない。TWAP を出している人の公開アドレスも git に残さない（状態のファイル＝Actions のキャッシュの中だけ）。
-- GitHub Actions を、つけっぱなしのサーバーとして使わない（規約）。短い仕事を間をあけて動かす。
+- GitHub Actions を、つけっぱなしのサーバーとして使わない（規約）。短い仕事を間をあけて動かす。待つ時は `sleep` ではなく Wait timer（待つ間はコンピューターを使わない）。
 
 ## 結果を読む
 
@@ -28,6 +28,7 @@ git clone -q --depth 1 --branch data https://github.com/CK121212195/Tamagotchi.g
 
 - `oikaze/collect.py`（標準ライブラリだけ）… 一覧 → 本人の履歴で始まり・終わりを確かめる → 板を見る → `raw` に1つ書く
 - `oikaze/settle.py` … `raw` を表に（`Record`）→ 1分足（`Candles`）→ 並び（`series.py`）→ 影の売買（`engine.py`）→ 判定（`judge.py`）
+- `oikaze/clock.py`（標準ライブラリだけ）… 時計。記録が終わると、環境 `wait-12min` の Wait timer で12分待ってから次の記録を呼ぶ（4時間おきのまとめも）。重なっても続けるのは一番新しい1つだけ。Wait timer が無ければ呼ばない（回り続けない歯止め）。`schedule` は途切れた時の控え
 - `tools/data_branch.sh` … `data` ブランチの取り出しと送信。`main` 以外のブランチで動かすと `data-dev` に書く
 - 画面を開発用の記録で見る: `index.html?branch=data-dev`
 
@@ -35,6 +36,8 @@ git clone -q --depth 1 --branch data https://github.com/CK121212195/Tamagotchi.g
 
 ## 確かめた事実（2026-12-23）
 
+- GitHub の `schedule` は当てにならない。登録から70分・5回の枠で1回も始まらなかった。2026年は「何時間も遅れる」「枠のほとんどが抜ける」という報告が多い（GitHub の community の 185355・201738・202602）。だから時計を別に作った。
+- 環境（Environments）の設定は、持ち主が画面で行う。Claude の接続からは、読むことも書くこともできない。
 - Hypurrscan の一覧の `ended` の印は当てにならない（印の無い22本のうち5本は、もう終わっていた）。始まりと終わりは `twapHistory` の時刻を使う。
 - 1分足は、売買の無い分も前の終値で埋めて返る。`v` が 0 の分の値段で約定させてはいけない。
 - 一覧に出るのは、直近24時間に始まって、予定がまだ終わっていないものだけ。`status: error` はほぼ全部、出した瞬間に止まったもの。
