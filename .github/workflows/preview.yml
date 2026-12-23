@@ -1,0 +1,35 @@
+name: 初日の下見（1回だけ）
+# 直近80時間の履歴で、同じ15通りを計算する。判定には使わない。もう済んでいれば何もしない。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/preview.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DATA_BRANCH: ${{ github.ref_name == 'main' && 'data' || 'data-dev' }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 計算の道具を入れる
+        run: python3 -m venv .venv && .venv/bin/pip install -q --disable-pip-version-check -r requirements.txt
+      - name: 記録の置き場所を取り出す
+        run: tools/data_branch.sh open data
+      - name: 下見する
+        run: .venv/bin/python run.py preview --data data
+      - name: 結果を送る
+        run: tools/data_branch.sh push data "初日の下見"
