@@ -7,7 +7,8 @@ permissions:
   contents: read
   actions: write
 jobs:
-  t:
+  hand:
+    name: 呼んだ記録が作られるところまで見る
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -15,20 +16,51 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: claude/oikaze-cloud
           persist-credentials: false
       - run: |
-          sleep 20
           python3 - <<'P'
           import os, time
           from oikaze import clock
           a = clock.Api(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
-          b = os.environ["GITHUB_REF_NAME"].replace("/", "%2F")
-          r = a.call(f"/actions/workflows/collect.yml/runs?branch={b}&per_page=5")["workflow_runs"]
-          print("この枝の記録:", [(x["run_number"], x["event"], x["status"]) for x in r])
-          print("設定どおりなら呼ばない:", clock.run(a, r[0]["id"], time.time()))
-          clock.GAP_S = 0
-          print("待ち時間を0とみなすと:", clock.run(a, r[0]["id"], time.time()))
-          time.sleep(8)
-          r = a.call(f"/actions/workflows/collect.yml/runs?branch={b}&per_page=5")["workflow_runs"]
-          print("呼んだ後:", [(x["run_number"], x["event"], x["status"], x["triggering_actor"]["login"]) for x in r])
+          ref = os.environ["GITHUB_REF_NAME"]
+          n = clock.recent(a, "collect.yml", ref)[0]["run_number"]
+          t = time.time()
+          clock.hand_over(a, ref, n)
+          print("呼ぶ前の最後の番号", n, "/ かかった秒", round(time.time() - t, 1))
+          print("呼んだ後", [(x["run_number"], x["event"], x["status"], x["triggering_actor"]["login"]) for x in clock.recent(a, "collect.yml", ref)[:3]])
           P
+  bad:
+    name: 次を呼ぶのに失敗する役
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: exit 1
+  bad-again:
+    name: 失敗した時のやり直し（12分待ってから動くはず）
+    needs: bad
+    if: ${{ !cancelled() && (needs.bad.result == 'failure' || needs.bad.result == 'cancelled') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment:
+      name: wait-12min
+      deployment: false
+    steps:
+      - run: echo "やり直しが動きました"
+  good:
+    name: 次を呼べた役
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: "true"
+  good-again:
+    name: 成功した時のやり直し（すぐ飛ばされるはず）
+    needs: good
+    if: ${{ !cancelled() && (needs.good.result == 'failure' || needs.good.result == 'cancelled') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment:
+      name: wait-12min
+      deployment: false
+    steps:
+      - run: exit 1
