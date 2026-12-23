@@ -1,5 +1,8 @@
 name: 記録（15分おき）
-# TWAP の一覧と板を見て、data ブランチに1つ書き足す。1回1分ほど。注文は出さない・鍵は使わない。
+# TWAP の一覧と板を見て、data ブランチに1つ書き足す。1回1〜2分。注文は出さない・鍵は使わない。
+# 時計:
+#   ふだん … 記録が終わると、12分待って（その間はコンピューターを使わない）、次の記録を呼ぶ
+#   控え   … schedule。何時間も遅れたり抜けたりするので、途切れた時に起こす役
 on:
   schedule:
     - cron: "4,19,34,49 * * * *"
@@ -9,11 +12,7 @@ on:
     paths: [.github/workflows/collect.yml, "oikaze/**", run.py, tools/data_branch.sh]
 
 permissions:
-  contents: write
-
-concurrency:
-  group: collect-${{ github.ref_name }}
-  cancel-in-progress: false
+  contents: read
 
 env:
   DATA_BRANCH: ${{ github.ref_name == 'main' && 'data' || 'data-dev' }}
@@ -21,8 +20,16 @@ env:
 
 jobs:
   collect:
+    name: 記録
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    permissions:
+      contents: write
+    concurrency:
+      group: collect-${{ github.ref_name }}
+      cancel-in-progress: false
+    outputs:
+      done: ${{ steps.rec.outputs.done }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,6 +43,7 @@ jobs:
           key: state-${{ env.DATA_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: state-${{ env.DATA_BRANCH }}-
       - name: 記録する
+        id: rec
         run: python3 run.py collect --data data --state state/state.json
       - name: 記録を送る
         run: tools/data_branch.sh push data "記録 $(date -u '+%Y-%m-%d %H:%M') UTC"
@@ -45,3 +53,22 @@ jobs:
         with:
           path: state
           key: state-${{ env.DATA_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  next:
+    name: 12分待って、次の記録を呼ぶ
+    needs: collect
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.collect.outputs.done != '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    environment: # Settings → Environments → wait-12min の Wait timer を 12 にしておく（待つだけの設定。鍵は入れない）
+      name: wait-12min
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 次の記録を呼ぶ
+        run: python3 run.py next
