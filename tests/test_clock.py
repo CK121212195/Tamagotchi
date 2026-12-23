@@ -1,4 +1,4 @@
-# 時計の役の試験: 次の記録を呼ぶか・重なった時にどれが続けるか・止められている時・通信の不調。
+# 時計の役の試験: 次の記録を呼ぶか・重なった時にどれが続けるか・止められている時・通信の不調・呼んだのに作られない時。
 import datetime
 import heapq
 import http.server
@@ -52,12 +52,16 @@ def test_same_clock_as_workflows():
     assert {int(x) * 3600 + int(m) * 60 for x in h.split(",")} == {clock.SETTLE_OFF_S + k * clock.SETTLE_S for k in range(6)}
     with open(os.path.join(ROOT, ".github", "workflows", "collect.yml"), encoding="utf-8") as f:
         txt = f.read()
-    env = re.search(r"name: (wait-(\d+)min)", txt)
-    assert int(env.group(2)) * 60 > clock.GAP_S and env.group(1) in "".join(clock.plan(0, job(1, 0), [], [])[2:])
+    env = re.findall(r"name: (wait-(\d+)min)", txt)
+    assert len(env) == 2 and len(set(env)) == 1                                                   # ふだんの仕事と、失敗した時のやり直し。どちらも同じだけ待つ
+    assert int(env[0][1]) * 60 > clock.GAP_S and env[0][0] in "".join(clock.plan(0, job(1, 0), [], [])[2:])
+    limit = [int(x) * 60 for x in re.findall(r"timeout-minutes: (\d+)", txt.split("\n  next:")[1])]
+    assert len(limit) == 2 and min(limit) > 8 * 30 + sum(10 * (k + 1) for k in range(7)) + 60      # 通信のやり直しを使い切っても、時間切れにならない
 
 
-def simulate(hours, wait_s, events, rng, broken=()):
-    """小さな GitHub。events: (時刻, きっかけ)。記録は約80秒、その後 wait_s 待って plan に聞く。戻り値は、記録の始まりの時刻と、同時に待っていた数の最大。"""
+def simulate(hours, wait_s, events, rng, broken=(), stuck=()):
+    """小さな GitHub。events: (時刻, きっかけ)。記録は約80秒、その後 wait_s 待って plan に聞く。戻り値は、記録の始まりの時刻と、同時に待っていた数の最大。
+    broken: 記録に失敗する番号。stuck: 次を呼ぶのに失敗する番号（9分ねばってだめで、もう一度 wait_s 待って、やり直す）。"""
     q, runs, settles, k, most, waiting = [], [], [], 0, 0, 0
     for t, why in events:
         k += 1
@@ -71,6 +75,9 @@ def simulate(hours, wait_s, events, rng, broken=()):
             waiting += 1
             most = max(most, waiting)
             heapq.heappush(q, (t + rng.uniform(60, 140) + wait_s + rng.uniform(3, 25), k, "next", r))
+            continue
+        if what == "next" and x["run_number"] in stuck:
+            heapq.heappush(q, (t + 540 + wait_s + rng.uniform(3, 25), k, "again", x))
             continue
         waiting -= 1
         x["conclusion"] = "failure" if x["run_number"] in broken else "success"
@@ -92,13 +99,21 @@ def test_chain_never_multiplies_nor_runs_away():
     ts, _, _ = simulate(48, 720, ev, rng, broken=(5, 17))
     assert max(gaps(ts)) < 17 * 60 and len(ts) < 48 * 60 / 13 + 61                                # 重なっても、輪は増えない・途切れない
     assert sum(t > DAY0 + 47 * 3600 for t in ts) <= 8
+    ts, most, _ = simulate(48, 720, [(DAY0 + 60, "手動")], rng, stuck=(5, 17, 18, 60))
+    assert most == 1 and 30 * 60 < max(gaps(ts)) < 40 * 60 and ts[-1] > DAY0 + 47 * 3600            # 次を呼べない時があっても続く。空きは60分より短い（有効な日が欠けない）
     ts, _, _ = simulate(24, 0, [(DAY0 + 60, "手動")], rng)
     assert len(ts) == 1                                                                           # 待ち時間の設定が無ければ、1回で止まる（回り続けない）
 
 
 class Fake:
-    def __init__(self, me, runs, settles, refuse=None):
-        self.me, self.lists, self.refuse, self.sent = me, {"collect.yml": runs, "settle.yml": settles}, refuse or {}, []
+    """小さな GitHub の API。lost: 受け付けても作られない回数。"""
+
+    def __init__(self, me, runs, settles, refuse=None, lost=0):
+        self.me, self.lists, self.refuse, self.lost = me, {"collect.yml": runs, "settle.yml": settles}, refuse or {}, lost
+        self.sent, self.slept = [], 0
+
+    def sleep(self, s):
+        self.slept += s
 
     def call(self, path, body=None):
         if path.startswith("/actions/runs/"):
@@ -111,6 +126,11 @@ class Fake:
         if f in self.refuse:
             raise clock.ApiError(self.refuse[f])
         self.sent.append((f, body))
+        if self.lost and f == "collect.yml":
+            self.lost -= 1
+        else:
+            rows = self.lists[f]
+            rows.insert(0, job(max([r["run_number"] for r in rows], default=0) + 1, clock.sec(self.me["created_at"]) + 900))
         return {}
 
 
@@ -119,7 +139,7 @@ def test_run():
     me = job(5, now - 14 * 60)
     a = Fake(me, [me], [])
     assert clock.run(a, 1005, now) == ["次の記録を呼びました。", "まとめを呼びました。"]
-    assert a.sent == [("collect.yml", {"ref": "main"}), ("settle.yml", {"ref": "main"})]
+    assert a.sent == [("collect.yml", {"ref": "main"}), ("settle.yml", {"ref": "main"})] and a.slept <= 3
     off = "HTTP 422 Cannot trigger a 'workflow_dispatch' on a disabled workflow"
     a = Fake(me, [me], [], {"collect.yml": off, "settle.yml": off})
     assert all("止められている" in s for s in clock.run(a, 1005, now)) and not a.sent             # Disable workflow で止めた時は、静かに終わる
@@ -127,6 +147,22 @@ def test_run():
         clock.run(Fake(me, [me], [], {"collect.yml": "HTTP 403 Resource not accessible by integration"}), 1005, now)
     a = Fake(me, [job(6, now), me], [])
     assert "任せます" in clock.run(a, 1005, now)[0] and not a.sent
+
+
+def test_lost_dispatch():
+    """受け付けられたのに記録が作られない時は、呼び直す。それでもだめなら失敗として終わる（やり直しの仕事が、もう一度呼ぶ）。"""
+    now = DAY0 + 3 * 3600
+    me = job(5, now - 14 * 60)
+    done = [job(1, now - 60, "success")]
+    a = Fake(me, [me], done, lost=2)
+    assert clock.run(a, 1005, now) == ["次の記録を呼びました。"] and [f for f, _ in a.sent] == ["collect.yml"] * 3 and a.slept == 2 * sum(clock.LOOK_S) + clock.LOOK_S[0]
+    a = Fake(me, [me], done, lost=9)
+    with pytest.raises(clock.ApiError, match="作られません"):
+        clock.run(a, 1005, now)
+    assert len(a.sent) == 3 and a.slept == 3 * sum(clock.LOOK_S)
+    a.lost = 0                                                                                   # 12分後の、やり直しの仕事
+    assert clock.run(a, 1005, now + 15 * 60) == ["次の記録を呼びました。"] and len(a.sent) == 4
+    assert "任せます" in clock.run(a, 1005, now + 16 * 60)[0] and len(a.sent) == 4                  # もう続いていれば、重ねて呼ばない
 
 
 def test_api_with_a_real_server(monkeypatch, capsys):

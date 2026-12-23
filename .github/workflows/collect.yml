@@ -59,11 +59,30 @@ jobs:
     needs: collect
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.collect.outputs.done != '1' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: write
     environment: # Settings → Environments → wait-12min の Wait timer を 12 にしておく（待つだけの設定。鍵は入れない）
+      name: wait-12min
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 次の記録を呼ぶ
+        run: python3 run.py next
+
+  again: # 上の仕事が失敗した時だけ動く（GitHub の不調で、次を呼べなかった時など）。もう12分待って、もう一度だけ呼ぶ
+    name: もう一度、次の記録を呼ぶ（失敗した時だけ）
+    needs: next
+    if: ${{ !cancelled() && (needs.next.result == 'failure' || needs.next.result == 'cancelled') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    environment:
       name: wait-12min
       deployment: false
     steps:
