@@ -299,6 +299,12 @@
 "fee":4.5,
 "since":1798008801192
 },
+"WLD":{
+"kind":"perp",
+"label":"WLD",
+"fee":4.5,
+"since":1798093852344
+},
 "XMR":{
 "kind":"perp",
 "label":"XMR",
@@ -490,6 +496,12 @@
 "label":"xyz:GOOGL",
 "fee":0.9,
 "since":1798065078736
+},
+"xyz:HOOD":{
+"kind":"hip3",
+"label":"xyz:HOOD",
+"fee":0.9,
+"since":1798093852344
 },
 "xyz:LLY":{
 "kind":"hip3",
