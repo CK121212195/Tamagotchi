@@ -269,6 +269,12 @@
 "fee":4.5,
 "since":1797999779263
 },
+"ONDO":{
+"kind":"perp",
+"label":"ONDO",
+"fee":4.5,
+"since":1798142886935
+},
 "OP":{
 "kind":"perp",
 "label":"OP",
