@@ -371,6 +371,12 @@
 "fee":4.5,
 "since":1798016966567
 },
+"USELESS":{
+"kind":"perp",
+"label":"USELESS",
+"fee":4.5,
+"since":1798151949588
+},
 "VIRTUAL":{
 "kind":"perp",
 "label":"VIRTUAL",
@@ -454,6 +460,12 @@
 "label":"io:PRL",
 "fee":9.0,
 "since":1798035141180
+},
+"io:SKHX":{
+"kind":"hip3",
+"label":"io:SKHX",
+"fee":0.9,
+"since":1798151949588
 },
 "kPEPE":{
 "kind":"perp",
