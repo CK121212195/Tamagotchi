@@ -215,6 +215,12 @@
 "fee":4.5,
 "since":1798050487870
 },
+"KAS":{
+"kind":"perp",
+"label":"KAS",
+"fee":4.5,
+"since":1798238186355
+},
 "LDO":{
 "kind":"perp",
 "label":"LDO",
