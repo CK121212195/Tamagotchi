@@ -767,6 +767,12 @@
 "fee":0.9,
 "since":1798004517114
 },
+"xyz:SNDK":{
+"kind":"hip3",
+"label":"xyz:SNDK",
+"fee":0.9,
+"since":1798180142106
+},
 "xyz:SNXX":{
 "kind":"hip3",
 "label":"xyz:SNXX",
