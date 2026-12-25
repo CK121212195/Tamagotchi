@@ -365,6 +365,12 @@
 "fee":4.5,
 "since":1797999779263
 },
+"TRUMP":{
+"kind":"perp",
+"label":"TRUMP",
+"fee":4.5,
+"since":1798228790411
+},
 "TRX":{
 "kind":"perp",
 "label":"TRX",
