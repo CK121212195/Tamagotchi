@@ -287,6 +287,12 @@
 "fee":4.5,
 "since":1798050487870
 },
+"PENDLE":{
+"kind":"perp",
+"label":"PENDLE",
+"fee":4.5,
+"since":1798207836559
+},
 "PENGU":{
 "kind":"perp",
 "label":"PENGU",
@@ -568,6 +574,12 @@
 "label":"xyz:CL",
 "fee":0.9,
 "since":1797999779263
+},
+"xyz:COIN":{
+"kind":"hip3",
+"label":"xyz:COIN",
+"fee":0.9,
+"since":1798207836559
 },
 "xyz:COST":{
 "kind":"hip3",
