@@ -647,6 +647,12 @@
 "fee":0.9,
 "since":1798093852344
 },
+"xyz:KALSHI":{
+"kind":"hip3",
+"label":"xyz:KALSHI",
+"fee":0.9,
+"since":1798223278607
+},
 "xyz:LLY":{
 "kind":"hip3",
 "label":"xyz:LLY",
