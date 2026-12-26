@@ -665,6 +665,12 @@
 "fee":0.9,
 "since":1798223278607
 },
+"xyz:KRAKEN":{
+"kind":"hip3",
+"label":"xyz:KRAKEN",
+"fee":0.9,
+"since":1798252226722
+},
 "xyz:LLY":{
 "kind":"hip3",
 "label":"xyz:LLY",
