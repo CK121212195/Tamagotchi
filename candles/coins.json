@@ -101,6 +101,12 @@
 "fee":4.5,
 "since":1798281068578
 },
+"ARB":{
+"kind":"perp",
+"label":"ARB",
+"fee":4.5,
+"since":1798292162483
+},
 "ASTER":{
 "kind":"perp",
 "label":"ASTER",
@@ -442,6 +448,12 @@
 "label":"WLD",
 "fee":4.5,
 "since":1798093852344
+},
+"WLFI":{
+"kind":"perp",
+"label":"WLFI",
+"fee":4.5,
+"since":1798292162483
 },
 "XMR":{
 "kind":"perp",
