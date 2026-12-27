@@ -851,6 +851,12 @@
 "fee":0.9,
 "since":1798065078736
 },
+"xyz:PLTR":{
+"kind":"hip3",
+"label":"xyz:PLTR",
+"fee":0.9,
+"since":1798338962256
+},
 "xyz:POLY":{
 "kind":"hip3",
 "label":"xyz:POLY",
