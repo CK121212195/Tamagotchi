@@ -689,6 +689,12 @@
 "fee":9.0,
 "since":1798050487870
 },
+"xyz:BOT":{
+"kind":"hip3",
+"label":"xyz:BOT",
+"fee":0.9,
+"since":1798440009926
+},
 "xyz:BRENTOIL":{
 "kind":"hip3",
 "label":"xyz:BRENTOIL",
