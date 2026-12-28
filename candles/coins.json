@@ -407,6 +407,12 @@
 "fee":4.5,
 "since":1798108547980
 },
+"RESOLV":{
+"kind":"perp",
+"label":"RESOLV",
+"fee":4.5,
+"since":1798491528494
+},
 "SEI":{
 "kind":"perp",
 "label":"SEI",
@@ -1054,6 +1060,12 @@
 "label":"xyz:TSLA",
 "fee":0.9,
 "since":1798016966567
+},
+"xyz:U":{
+"kind":"hip3",
+"label":"xyz:U",
+"fee":0.9,
+"since":1798491528494
 },
 "xyz:UNITREE":{
 "kind":"hip3",
