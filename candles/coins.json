@@ -671,6 +671,12 @@
 "fee":0.9,
 "since":1798079494676
 },
+"xyz:BB":{
+"kind":"hip3",
+"label":"xyz:BB",
+"fee":0.9,
+"since":1798425557572
+},
 "xyz:BE":{
 "kind":"hip3",
 "label":"xyz:BE",
@@ -850,6 +856,12 @@
 "label":"xyz:MU",
 "fee":0.9,
 "since":1798016966567
+},
+"xyz:NATGAS":{
+"kind":"hip3",
+"label":"xyz:NATGAS",
+"fee":0.9,
+"since":1798425557572
 },
 "xyz:NBIS":{
 "kind":"hip3",
