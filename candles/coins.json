@@ -755,6 +755,12 @@
 "fee":0.9,
 "since":1798016966567
 },
+"xyz:CRWV":{
+"kind":"hip3",
+"label":"xyz:CRWV",
+"fee":0.9,
+"since":1798497000915
+},
 "xyz:CXMT":{
 "kind":"hip3",
 "label":"xyz:CXMT",
