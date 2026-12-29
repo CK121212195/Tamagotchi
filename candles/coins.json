@@ -857,6 +857,12 @@
 "fee":0.9,
 "since":1798022411124
 },
+"xyz:MAGS":{
+"kind":"hip3",
+"label":"xyz:MAGS",
+"fee":0.9,
+"since":1798511534983
+},
 "xyz:META":{
 "kind":"hip3",
 "label":"xyz:META",
