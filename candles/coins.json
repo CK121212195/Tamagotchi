@@ -125,6 +125,12 @@
 "fee":4.5,
 "since":1797999779017
 },
+"TAO":{
+"kind":"perp",
+"label":"TAO",
+"fee":4.5,
+"since":1798648165050
+},
 "XRP":{
 "kind":"perp",
 "label":"XRP",
@@ -154,6 +160,12 @@
 "label":"xyz:CL",
 "fee":0.9,
 "since":1797998903989
+},
+"xyz:DRAM":{
+"kind":"hip3",
+"label":"xyz:DRAM",
+"fee":0.9,
+"since":1798648165050
 },
 "xyz:EUR":{
 "kind":"hip3",
