@@ -22,7 +22,7 @@ git clone -q --depth 1 --branch data https://github.com/CK121212195/Tamagotchi.g
 - `data/site/latest.json` … 画面が読む形（`groups` の `thin-follow` など4つに、`final`＝正式・`now`＝途中経過・`forms`＝形ごと）／ `site/preview.json` … 初日の下見（判定には使わない）
 - `data/raw/日/時刻.json` … 15分おきの記録 ／ `data/candles/日/銘柄.csv.gz` … 1分足（売買のあった分だけ）
 
-計算し直す（通信なし。同じ答えになる）: `python run.py settle --data data --offline`
+計算し直す（通信なし。同じ答えになる）: `python run.py settle --data data --offline`。正式な判定から計算し直す時は、手元の写しの `results/decisions.json` を消してから動かす（台帳があると、それをそのまま使うため）。
 
 ## 作り
 
@@ -47,5 +47,7 @@ git clone -q --depth 1 --branch data https://github.com/CK121212195/Tamagotchi.g
 - 1分足は直近5000本まで（約83時間）。だから、まとめが3日以上止まると足が欠ける。
 
 ## 判定のあと
+
+**結果（2026-12-29 06:44 UTC・有効日 6日目）: 4つとも `NO_GO`。検証は終わり、記録は自動で止まった。** 数字と予想の答え合わせは `docs/事前登録.md` の13章。`schedule` は残っていて、1日に数回起きるが、何もせずに終わる。
 
 「試す価値あり」以上が出ても、いきなり本番にしない。`docs/事前登録.md` の「11. 判定のあと」を読む。`NO_GO` なら閉じる。

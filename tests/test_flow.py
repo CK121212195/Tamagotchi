@@ -280,6 +280,55 @@ def test_stops_when_all_decided(world, tmp_path, monkeypatch):
     assert len(store.raw_files(d)) == n and os.path.getmtime(os.path.join(d, "site", "latest.json")) == t
 
 
+def test_verdict_day_is_kept(world, tmp_path, monkeypatch):
+    """4つが同じ日に決まって止まっても、判定に使ったその日の朝の足が後から保存され、台帳を消して計算し直すと同じ答えになる。"""
+    import shutil
+    w, root, _, _ = world
+    d, p = str(tmp_path / "data"), settle.ledger_path(str(tmp_path / "data"))
+    shutil.copytree(root, d)
+    until = store.read_json(p)["groups"]["thin-follow"][0]["t"]
+    day = until // MIN // DAY
+    for f in store.raw_files(d):                                                # 6日目の判定をする、その時まで戻す
+        if store.read_json(f)["t"] > until + 30 * MIN:
+            os.remove(f)
+    for c, ds in store.candle_index(d).items():
+        for k in ds:
+            if k >= day:
+                os.remove(ds[k])
+    os.remove(p)
+    monkeypatch.setitem(config.RULE, "looks", [6])                              # 6日目で、4つとも決まる
+    monkeypatch.setattr(w, "t", (until + 40 * MIN) / 1000)
+    monkeypatch.setattr(net, "Client", lambda cfg, log=None, C=net.Client: C(cfg, w.now, w.sleep, log, w.fetch))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+    monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
+    a = ["settle", "--data", d]
+    assert entry.main(a) == 0
+    L, site = store.read_json(p), os.path.join(d, "site", "latest.json")
+    assert store.read_json(site)["done"] and len(L["groups"]) == 4 and {q["t"] for g in L["groups"].values() for q in g} == {until}
+
+    def again():
+        os.rename(p, p + ".keep")
+        try:
+            entry.main(a + ["--offline"])
+            return store.read_json(p)
+        finally:
+            os.replace(p + ".keep", p)
+    shutil.copy(site, site + ".keep")
+    assert again() is None                                                      # 朝の足が無いと、計算し直せない（ここが抜けていた）
+    os.replace(site + ".keep", site)
+    before = open(site, "rb").read()
+    assert entry.main(a) == 0 and not any(day in ds for ds in store.candle_index(d).values())        # その日が終わるまでは、待つ
+    w.t = ((day + 1) * DAY + 6) * 60
+    assert entry.main(a) == 0
+    got = {c for c, ds in store.candle_index(d).items() if day in ds}
+    assert len(got) >= 6 and open(site, "rb").read() == before and store.read_json(p) == L          # 足のほかは、何も変えない
+    seen, fetch = [], w.fetch
+    monkeypatch.setattr(w, "fetch", lambda *x, **k: seen.append(x) or fetch(*x, **k))
+    assert entry.main(a) == 0 and not [x for x in seen if "candleSnapshot" in str(x)]                 # 2回目は、足を読まない
+    assert again() == L
+
+
 def test_settle_survives_trouble(world, tmp_path):
     """足が読めない・記録が1つ壊れている、でも止まらない。足が欠けている時は、正式な判定をしない。"""
     import shutil

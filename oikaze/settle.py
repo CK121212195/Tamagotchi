@@ -353,6 +353,22 @@ def official(root, recs, C, cfg, days, meta, now, log):
     return L
 
 
+def keep(root, cfg, client, log=print):
+    """全部の判定が決まった後に1回だけ、判定の日の足を、その日が終わってから保存する。戻り値は保存した銘柄の数。
+    ふだんは次のまとめが保存するが、全部決まるとまとめが止まるので、判定に使った「その日の朝の分」が残らない。
+    残っていないと、後から計算し直した時に、同じ答えにならない。判定の台帳・記録・画面の数字には触らない。"""
+    looks, last = cfg["rule"]["looks"], store.read_json(os.path.join(root, "site", "latest.json"))
+    d = judge.day_of(max(final_of(q, looks)["t"] for q in read_ledger(root)["groups"].values()))
+    C, end = Candles(root, log), (d + 1) * DAY_MS + 5 * MIN
+    if not last or client.ms() < end or all(d in ds for ds in C.idx.values() if d - 1 in ds):
+        return 0
+    R = Record([r for r in store.read_raw(root, log)[0] if r["t"] <= last["t1"]], cfg["rule"])
+    off = {c: ts[-1] + cfg["settle"]["after_h"] * HOUR for c, ts in R.hot.items()}      # 風が止んで、足を読むのをやめた時刻
+    want = [c for c, ds in C.idx.items() if d - 1 in ds and d not in ds and not d * DAY_MS <= off.get(c, 0) < last["t"]]    # その朝のうちにやめた銘柄は、判定に使っていない
+    C.fetch(client, want, end, 25)
+    return sum(d in C.idx[c] for c in want)
+
+
 # ---------------------------------------------------------------- 本体
 def bench(mk, cfg):
     out = []

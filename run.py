@@ -60,7 +60,8 @@ def collect(args, cfg, client):
 def settle(args, cfg, client):
     from oikaze import settle as se
     if se.finished(args.data, cfg) and not args.offline:
-        show("まとめ", ["全部の判定が決まっているので、何もしませんでした。"])
+        n = se.keep(args.data, cfg, client)
+        show("まとめ", ["全部の判定が決まっているので、計算はしませんでした。"] + ([f"判定の日の1分足を保存しました（{n}銘柄）。"] if n else []))
         return 0
     show("まとめ", se.log_lines(se.run(args.data, cfg, None if args.offline else client, meta())))
     return 0
